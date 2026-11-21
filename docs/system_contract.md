@@ -29,7 +29,7 @@ This document specifies the exact active ROS 2 and Gazebo interfaces, message ty
 | `/custom_x500/gimbal/pitch_cmd`| `std_msgs/msg/Float64` | ROS 2 -> GZ | **YES** | **YES** (by `yolo_detector`) | $[0.0, +1.2217]\text{ rad}$ ($0^\circ \text{ to } +70^\circ$) |
 | `/custom_x500/gimbal/roll_cmd` | `std_msgs/msg/Float64` | ROS 2 -> GZ | **YES** | **NO** (idle / zero) | $[-0.7854, +0.7854]\text{ rad}$ ($\pm 45^\circ$) |
 
-> **IMPORTANT**: Although `roll_cmd` is bridged in `ros_gz_bridge.yaml`, the current visual servoing algorithm in `yolo_detector.py` **only commands yaw and pitch**. Roll is left unactuated (held at 0.0 rad).
+> **IMPORTANT**: Although `roll_cmd` is bridged in `ros_gz_bridge.yaml`, the visual servoing algorithm orchestrated by `PerceptionNode` (ROS runtime node `yolo_detector`) and computed in `GimbalController` (`gimbal_controller.py`) **only commands yaw and pitch**. Roll is left unactuated (held at 0.0 rad).
 
 ---
 
@@ -74,9 +74,10 @@ Published and subscribed by `uav_control/altitude_control` via `MicroXRCEAgent` 
 ## 5. Current Control Contract
 
 1. **Perception controls the gimbal only**:
-   - `uav_perception/yolo_detector` uses BoT-SORT observations with `TargetIdentityManager` (`target_identity.py`) to maintain a logical `target_id` across tracker-ID changes and coasting/loss/recovery transitions. Only fresh detector measurements refresh the target; ambiguous nearby candidates provide no gimbal bbox. Recovery preserves the enrolled target; `/yolo/reset_target` explicitly allows new-target selection.
-   - It delegates visual servoing calculations to `GimbalController` (`gimbal_controller.py`), which applies EMA smoothing, deadband filtering, rate limits, and joint limits.
-   - It directly updates and publishes `/custom_x500/gimbal/yaw_cmd` and `/custom_x500/gimbal/pitch_cmd`.
+   - `PerceptionNode` (`perception_node.py`) sets its ROS runtime node name to `yolo_detector` in `__init__`, and `setup.py` maps the installed `yolo_detector` executable directly to `perception_node:main` (with `yolo_detector.py` serving as a backwards-compatible module/import shim providing `YOLODetectorNode` and re-exporting `main`). `PerceptionNode` owns ROS I/O, pipeline orchestration, and image freshness validation. It delegates YOLO detection and BoT-SORT tracking to `TrackingPipeline` (`tracking.py`).
+   - `TargetIdentityManager` (`target_identity.py`) maintains logical identity state and preserves a logical `target_id` across tracker-ID changes and coasting/loss/recovery transitions. Only fresh detector measurements refresh the target; ambiguous nearby candidates provide no gimbal bbox. Recovery preserves the enrolled target; `/yolo/reset_target` explicitly allows new-target selection.
+   - `GimbalController` (`gimbal_controller.py`) computes visual servoing math (EMA smoothing, deadband filtering, rate limits, and joint limits for yaw/pitch).
+   - `PerceptionNode` directly updates and publishes `/custom_x500/gimbal/yaw_cmd` and `/custom_x500/gimbal/pitch_cmd`.
    - Perception does **not** command UAV body position, velocity, or attitude.
 
 2. **Flight control maintains static position hold + target altitude**:

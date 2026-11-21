@@ -26,8 +26,10 @@ This project provides an end-to-end simulation environment for testing aerial pe
 Perception and flight control are currently decoupled:
 
 ```text
-Gazebo Camera ──► ros_gz_bridge ──► yolo_detector ──► Gimbal Yaw & Pitch Cmds
-                             (YOLO + BoT-SORT + ORB GMC + ReID)
+Gazebo Camera ──► ros_gz_bridge ──► perception_node (runtime node: yolo_detector) ──► Gimbal Yaw & Pitch Cmds
+                                     ├── TrackingPipeline (YOLO + BoT-SORT + ORB GMC + ReID)
+                                     ├── TargetIdentityManager (Logical Target State)
+                                     └── GimbalController (Visual Servoing Math)
 
 PX4 SITL ◄────── DDS ──────► MicroXRCEAgent ◄────── altitude_control (Position Hold)
 ```

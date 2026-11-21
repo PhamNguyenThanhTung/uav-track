@@ -48,13 +48,13 @@ Perception and body flight control currently operate as **two decoupled subsyste
    └── /custom_x500/gimbal/{yaw,pitch}_cmd ───────────────┘
                            │
                            ▼
-[ uav_perception : yolo_detector ]
-   ├── YOLO26n (GPU Detection)
-   ├── BoT-SORT (Kalman + IoU / appearance association)
+[ uav_perception : perception_node (runtime node & installed CLI: yolo_detector) ]
+   ├── PerceptionNode (ROS I/O, Pipeline Orchestration & Freshness Guards)
+   ├── TrackingPipeline (YOLO26n GPU Detection + BoT-SORT Tracking)
    │    ├── ORB global motion compensation
    │    └── pretrained ONNX Re-ID embeddings (CUDA)
-   ├── TargetIdentityManager (Target Lifecycle & ID Switch Decoupling)
-   └── GimbalController (Visual Servoing P-Control with Deadband & Rate Limits)
+   ├── TargetIdentityManager (Logical Target State & Identity Decoupling)
+   └── GimbalController (Visual Servoing Math: P-Control with Deadband & Rate Limits)
            │
            ├──► /yolo/detections (vision_msgs/Detection2DArray)
            └──► /yolo/annotated_image (sensor_msgs/Image)
