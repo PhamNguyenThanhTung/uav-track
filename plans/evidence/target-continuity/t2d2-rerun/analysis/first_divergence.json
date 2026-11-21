@@ -1,0 +1,191 @@
+{
+  "analysis_order": [
+    "PX4/world pose",
+    "camera pose",
+    "image/bbox",
+    "detector",
+    "tracker",
+    "guard"
+  ],
+  "uav_pose_at_39": {
+    "max_position_delta_m": 0.09017560716045697,
+    "max_attitude_delta_rad": 0.052822530248801985,
+    "gate_passed": false
+  },
+  "camera_pose_at_39": {
+    "max_position_delta_m": 0.0907034112746645,
+    "max_attitude_delta_rad": 0.053143608537879285,
+    "gate_passed": false
+  },
+  "downstream_layers": {
+    "OFF-1_OFF-2": {
+      "first_bbox_diff": {
+        "left": {
+          "time": 40.0,
+          "val": [
+            195.93222045898438,
+            213.09410095214844,
+            448.6236267089844,
+            530.4322509765625
+          ]
+        },
+        "right": {
+          "time": 40.0,
+          "val": [
+            166.72317504882812,
+            243.7734375,
+            427.3789978027344,
+            547.7313232421875
+          ]
+        },
+        "field": "val"
+      },
+      "first_detection_diff": {
+        "left": {
+          "time": 71.968,
+          "val": "yes"
+        },
+        "right": {
+          "time": 72.0,
+          "val": "unknown"
+        },
+        "field": "val"
+      },
+      "first_raw_id_diff": {
+        "left": {
+          "time": 41.068,
+          "val": "1"
+        },
+        "right": {
+          "time": 41.068,
+          "val": null
+        },
+        "field": "val"
+      },
+      "first_guard_diff": {
+        "left": {
+          "time": 40.136,
+          "val": "no_candidate_passes_gates"
+        },
+        "right": {
+          "time": 40.136,
+          "val": "accepted_continuation_or_reassociation"
+        },
+        "field": "val"
+      }
+    },
+    "OFF-1_OFF-3": {
+      "first_bbox_diff": {
+        "left": {
+          "time": 40.0,
+          "val": [
+            195.93222045898438,
+            213.09410095214844,
+            448.6236267089844,
+            530.4322509765625
+          ]
+        },
+        "right": {
+          "time": 40.0,
+          "val": [
+            191.94973754882812,
+            246.03936767578125,
+            445.2079162597656,
+            548.9214477539062
+          ]
+        },
+        "field": "val"
+      },
+      "first_detection_diff": {
+        "left": {
+          "time": 72.168,
+          "val": "no"
+        },
+        "right": {
+          "time": 72.2,
+          "val": "yes"
+        },
+        "field": "val"
+      },
+      "first_raw_id_diff": {
+        "left": {
+          "time": 67.636,
+          "val": "1"
+        },
+        "right": {
+          "time": 67.636,
+          "val": "5"
+        },
+        "field": "val"
+      },
+      "first_guard_diff": {
+        "left": {
+          "time": 40.136,
+          "val": "no_candidate_passes_gates"
+        },
+        "right": {
+          "time": 40.136,
+          "val": "accepted_continuation_or_reassociation"
+        },
+        "field": "val"
+      }
+    },
+    "OFF-2_OFF-3": {
+      "first_bbox_diff": {
+        "left": {
+          "time": 40.0,
+          "val": [
+            166.72317504882812,
+            243.7734375,
+            427.3789978027344,
+            547.7313232421875
+          ]
+        },
+        "right": {
+          "time": 40.0,
+          "val": [
+            191.94973754882812,
+            246.03936767578125,
+            445.2079162597656,
+            548.9214477539062
+          ]
+        },
+        "field": "val"
+      },
+      "first_detection_diff": {
+        "left": {
+          "time": 72.2,
+          "val": "yes"
+        },
+        "right": {
+          "time": 72.168,
+          "val": "no"
+        },
+        "field": "val"
+      },
+      "first_raw_id_diff": {
+        "left": {
+          "time": 41.068,
+          "val": null
+        },
+        "right": {
+          "time": 41.068,
+          "val": "1"
+        },
+        "field": "val"
+      },
+      "first_guard_diff": {
+        "left": {
+          "time": 40.236,
+          "val": "accepted_continuation_or_reassociation"
+        },
+        "right": {
+          "time": 40.236,
+          "val": "no_candidate_passes_gates"
+        },
+        "field": "val"
+      }
+    }
+  },
+  "earliest_divergence_layer": "PX4/UAV"
+}
