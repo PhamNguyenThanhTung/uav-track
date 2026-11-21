@@ -73,9 +73,14 @@ if [ ! -x "${GZ_LAUNCH_SCRIPT}" ]; then
     exit 1
 fi
 
-BRIDGE_CONFIG="${PROJECT_DIR}/config/sim/ros_gz_bridge.yaml"
+BRIDGE_CONFIG="${BRIDGE_CONFIG:-${PROJECT_DIR}/config/sim/ros_gz_bridge.yaml}"
+export WORLD_FILE="${WORLD_FILE:-${PROJECT_DIR}/simulation/worlds/gimbal_test.sdf}"
 if [ ! -f "${BRIDGE_CONFIG}" ]; then
     echo "ERROR: Bridge config file not found at ${BRIDGE_CONFIG}"
+    exit 1
+fi
+if [ ! -f "${WORLD_FILE}" ]; then
+    echo "ERROR: World file not found at ${WORLD_FILE}"
     exit 1
 fi
 
@@ -276,6 +281,8 @@ export PX4_SYS_AUTOSTART=4001
 export PX4_GZ_STANDALONE=1
 export PX4_GZ_WORLD="${GZ_WORLD}"
 export PX4_GZ_MODEL_NAME="${GZ_MODEL}"
+export PX4_PARAM_NAV_DLL_ACT=0
+export PX4_PARAM_COM_RCL_EXCEPT=4
 
 # ------------------------------------------------------------------------------
 # 5. Launch PX4 SITL and Controllers

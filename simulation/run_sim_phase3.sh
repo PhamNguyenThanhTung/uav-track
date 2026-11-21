@@ -15,7 +15,7 @@ CUSTOM_MODELS="${PROJECT_DIR}/simulation/models"
 export GZ_SIM_RESOURCE_PATH="${CUSTOM_MODELS}:${PX4_MODELS}:${PX4_WORLDS}:${GZ_SIM_RESOURCE_PATH}"
 export GZ_SIM_SYSTEM_PLUGIN_PATH="${PX4_PLUGINS}:${GZ_SIM_SYSTEM_PLUGIN_PATH}"
 
-WORLD_FILE="${PROJECT_DIR}/simulation/worlds/gimbal_test.sdf"
+WORLD_FILE="${WORLD_FILE:-${PROJECT_DIR}/simulation/worlds/gimbal_test.sdf}"
 
 echo "========================================================="
 echo " Starting Phase 3 Gazebo Simulation"

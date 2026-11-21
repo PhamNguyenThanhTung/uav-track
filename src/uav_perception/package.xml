@@ -12,6 +12,7 @@
   <depend>vision_msgs</depend>
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
+  <exec_depend>ament_index_python</exec_depend>
 
   <test_depend>pytest</test_depend>
   <test_depend>rosgraph_msgs</test_depend>

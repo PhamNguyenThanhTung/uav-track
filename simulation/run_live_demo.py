@@ -551,7 +551,8 @@ def main():
                 print(f"Cleanup landing could not be confirmed: {exc}", flush=True)
 
         facts["owned_process_exit_codes"] = {}
-        for name in ("viewer", "yolo_detector", "altitude_control", "px4", "bridge", "gazebo", "agent"):
+        # Stop image publishers before rqt so no image callback is active during plugin shutdown.
+        for name in ("yolo_detector", "altitude_control", "px4", "bridge", "gazebo", "agent", "viewer"):
             proc = processes.get(name)
             if proc is not None:
                 stopped = stop_owned_process(proc)
