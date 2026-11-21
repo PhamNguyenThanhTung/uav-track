@@ -345,4 +345,175 @@ TEST_F(AltitudeControlTest, AtomicBatchUpdateRejectionPreservesOldState)
   EXPECT_NEAR(node->publish_rate_hz(), 10.0, 1e-5);
 }
 
+// 11. Default behavior unchanged: No canonical parameters captures telemetry reference
+TEST_F(AltitudeControlTest, DefaultBehaviorUnchangedTelemetryReferenceCaptured)
+{
+  auto node = std::make_shared<AltitudeControlNode>();
+  EXPECT_FALSE(node->has_explicit_hold_reference());
+  EXPECT_TRUE(std::isnan(node->hold_reference_x_m()));
+  EXPECT_TRUE(std::isnan(node->hold_reference_y_m()));
+  EXPECT_TRUE(std::isnan(node->hold_reference_yaw_rad()));
+
+  auto msg = make_valid_ground_msg();  // x=1.25, y=-0.75, heading=1.67
+  publish_and_spin(node, msg);
+
+  EXPECT_TRUE(node->is_position_locked());
+  EXPECT_NEAR(node->hold_x(), 1.25, 1e-5);
+  EXPECT_NEAR(node->hold_y(), -0.75, 1e-5);
+  EXPECT_NEAR(node->hold_yaw(), 1.67, 1e-5);
+}
+
+// 12. Explicit canonical reference: locks configured values independent of telemetry
+TEST_F(AltitudeControlTest, ExplicitCanonicalReferenceOverridesTelemetry)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+      rclcpp::Parameter("target_altitude_m", 3.0),
+      rclcpp::Parameter("hold_reference_x_m", 0.0),
+      rclcpp::Parameter("hold_reference_y_m", 0.0),
+      rclcpp::Parameter("hold_reference_yaw_rad", 1.6733)
+  });
+  auto node = std::make_shared<AltitudeControlNode>(opts);
+  EXPECT_TRUE(node->has_explicit_hold_reference());
+  EXPECT_NEAR(node->hold_reference_x_m(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_reference_y_m(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_reference_yaw_rad(), 1.6733, 1e-5);
+
+  // Publish telemetry that has non-zero x, y, and different yaw
+  px4_msgs::msg::VehicleLocalPosition msg{};
+  msg.xy_valid = true;
+  msg.z_valid = true;
+  msg.heading_good_for_control = false;
+  msg.x = 2.5f;
+  msg.y = -1.8f;
+  msg.z = -0.05f;
+  msg.heading = 0.5f;
+
+  publish_and_spin(node, msg);
+
+  EXPECT_TRUE(node->is_position_locked());
+  // Hold reference must be the explicit canonical setpoint, NOT telemetry values
+  EXPECT_NEAR(node->hold_x(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_y(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_yaw(), 1.6733, 1e-5);
+  EXPECT_NEAR(node->target_altitude_m(), 3.0, 1e-5);
+}
+
+// 13. Altitude behavior unchanged: Z / target altitude semantics remain identical
+TEST_F(AltitudeControlTest, AltitudeBehaviorUnchangedWithExplicitReference)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+      rclcpp::Parameter("target_altitude_m", 2.5),
+      rclcpp::Parameter("hold_reference_x_m", 1.0),
+      rclcpp::Parameter("hold_reference_y_m", -2.0),
+      rclcpp::Parameter("hold_reference_yaw_rad", 0.0)
+  });
+  auto node = std::make_shared<AltitudeControlNode>(opts);
+  EXPECT_NEAR(node->target_altitude_m(), 2.5, 1e-5);
+
+  auto msg = make_valid_ground_msg();
+  publish_and_spin(node, msg);
+
+  EXPECT_TRUE(node->is_position_locked());
+  EXPECT_NEAR(node->hold_x(), 1.0, 1e-5);
+  EXPECT_NEAR(node->hold_y(), -2.0, 1e-5);
+  EXPECT_NEAR(node->hold_yaw(), 0.0, 1e-5);
+  EXPECT_NEAR(node->target_altitude_m(), 2.5, 1e-5);
+}
+
+// 14. Invalid or partial canonical values fallback to telemetry capture
+TEST_F(AltitudeControlTest, InvalidOrPartialCanonicalValuesFallbackToTelemetry)
+{
+  // Case A: Partial NaN (x and y finite, yaw NaN)
+  {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides({
+        rclcpp::Parameter("hold_reference_x_m", 0.0),
+        rclcpp::Parameter("hold_reference_y_m", 0.0),
+        rclcpp::Parameter("hold_reference_yaw_rad", std::numeric_limits<double>::quiet_NaN())
+    });
+    auto node = std::make_shared<AltitudeControlNode>(opts);
+    EXPECT_FALSE(node->has_explicit_hold_reference());
+
+    auto msg = make_valid_ground_msg();
+    publish_and_spin(node, msg);
+    EXPECT_TRUE(node->is_position_locked());
+    EXPECT_NEAR(node->hold_x(), 1.25, 1e-5);
+    EXPECT_NEAR(node->hold_y(), -0.75, 1e-5);
+    EXPECT_NEAR(node->hold_yaw(), 1.67, 1e-5);
+  }
+
+  // Case B: Infinity in one parameter
+  {
+    rclcpp::NodeOptions opts;
+    opts.parameter_overrides({
+        rclcpp::Parameter("hold_reference_x_m", std::numeric_limits<double>::infinity()),
+        rclcpp::Parameter("hold_reference_y_m", 0.0),
+        rclcpp::Parameter("hold_reference_yaw_rad", 1.6733)
+    });
+    auto node = std::make_shared<AltitudeControlNode>(opts);
+    EXPECT_FALSE(node->has_explicit_hold_reference());
+
+    auto msg = make_valid_ground_msg();
+    publish_and_spin(node, msg);
+    EXPECT_TRUE(node->is_position_locked());
+    EXPECT_NEAR(node->hold_x(), 1.25, 1e-5);
+    EXPECT_NEAR(node->hold_y(), -0.75, 1e-5);
+    EXPECT_NEAR(node->hold_yaw(), 1.67, 1e-5);
+  }
+}
+
+// 15. No runtime reference mutation:
+// locked reference cannot be changed by telemetry or dynamic params
+TEST_F(AltitudeControlTest, NoRuntimeReferenceMutation)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+      rclcpp::Parameter("hold_reference_x_m", 0.0),
+      rclcpp::Parameter("hold_reference_y_m", 0.0),
+      rclcpp::Parameter("hold_reference_yaw_rad", 1.6733)
+  });
+  auto node = std::make_shared<AltitudeControlNode>(opts);
+
+  // Initial telemetry lock
+  auto msg1 = make_valid_ground_msg();
+  publish_and_spin(node, msg1);
+  EXPECT_TRUE(node->is_position_locked());
+  EXPECT_NEAR(node->hold_x(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_y(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_yaw(), 1.6733, 1e-5);
+
+  // Subsequent telemetry with different values must NOT mutate hold reference
+  px4_msgs::msg::VehicleLocalPosition msg2{};
+  msg2.xy_valid = true;
+  msg2.z_valid = true;
+  msg2.heading_good_for_control = true;
+  msg2.x = 9.99f;
+  msg2.y = -8.88f;
+  msg2.z = -2.00f;
+  msg2.heading = -0.5f;
+  publish_and_spin(node, msg2);
+
+  EXPECT_NEAR(node->hold_x(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_y(), 0.0, 1e-5);
+  EXPECT_NEAR(node->hold_yaw(), 1.6733, 1e-5);
+
+  // Dynamic parameter modification of hold_reference must be rejected
+  auto res_x = node->set_parameter(rclcpp::Parameter("hold_reference_x_m", 5.0));
+  EXPECT_FALSE(res_x.successful);
+  EXPECT_NE(res_x.reason.find("initialization-only"), std::string::npos);
+  EXPECT_NEAR(node->hold_x(), 0.0, 1e-5);
+
+  auto res_y = node->set_parameter(rclcpp::Parameter("hold_reference_y_m", 5.0));
+  EXPECT_FALSE(res_y.successful);
+  EXPECT_NE(res_y.reason.find("initialization-only"), std::string::npos);
+  EXPECT_NEAR(node->hold_y(), 0.0, 1e-5);
+
+  auto res_yaw = node->set_parameter(rclcpp::Parameter("hold_reference_yaw_rad", 0.0));
+  EXPECT_FALSE(res_yaw.successful);
+  EXPECT_NE(res_yaw.reason.find("initialization-only"), std::string::npos);
+  EXPECT_NEAR(node->hold_yaw(), 1.6733, 1e-5);
+}
+
 }  // namespace

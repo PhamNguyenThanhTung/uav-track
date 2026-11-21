@@ -73,9 +73,18 @@ public:
     // Declare parameters with default values
     this->declare_parameter<double>("target_altitude_m", 2.0);
     this->declare_parameter<double>("publish_rate_hz", 10.0);
+    // Optional canonical hold reference parameters (PX4 local NED frame)
+    // Default NaN (unset); controller captures telemetry unless all 3 are finite.
+    this->declare_parameter<double>("hold_reference_x_m", std::numeric_limits<double>::quiet_NaN());
+    this->declare_parameter<double>("hold_reference_y_m", std::numeric_limits<double>::quiet_NaN());
+    this->declare_parameter<double>("hold_reference_yaw_rad",
+      std::numeric_limits<double>::quiet_NaN());
 
     target_altitude_m_ = this->get_parameter("target_altitude_m").as_double();
     publish_rate_hz_ = this->get_parameter("publish_rate_hz").as_double();
+    hold_reference_x_m_ = this->get_parameter("hold_reference_x_m").as_double();
+    hold_reference_y_m_ = this->get_parameter("hold_reference_y_m").as_double();
+    hold_reference_yaw_rad_ = this->get_parameter("hold_reference_yaw_rad").as_double();
 
     std::string alt_reason;
     if (!is_target_altitude_valid(target_altitude_m_, &alt_reason)) {
@@ -107,7 +116,18 @@ public:
         bool publish_rate_changed = false;
 
         for (const auto & param : parameters) {
-          if (param.get_name() == "target_altitude_m") {
+          const auto & name = param.get_name();
+          if (name == "hold_reference_x_m" || name == "hold_reference_y_m" ||
+          name == "hold_reference_yaw_rad")
+          {
+            result.successful = false;
+            result.reason =
+            "hold_reference parameters are initialization-only and "
+            "cannot be modified dynamically";
+            return result;
+          }
+
+          if (name == "target_altitude_m") {
             const double candidate_altitude = param.as_double();
             std::string reason;
             if (!is_target_altitude_valid(candidate_altitude, &reason)) {
@@ -117,7 +137,7 @@ public:
             }
             requested_target_altitude = candidate_altitude;
             target_altitude_changed = true;
-          } else if (param.get_name() == "publish_rate_hz") {
+          } else if (name == "publish_rate_hz") {
             const double candidate_rate = param.as_double();
             if (!is_publish_rate_valid(candidate_rate)) {
               result.successful = false;
@@ -241,6 +261,28 @@ public:
     return hold_yaw_;
   }
 
+  double hold_reference_x_m() const
+  {
+    return hold_reference_x_m_;
+  }
+
+  double hold_reference_y_m() const
+  {
+    return hold_reference_y_m_;
+  }
+
+  double hold_reference_yaw_rad() const
+  {
+    return hold_reference_yaw_rad_;
+  }
+
+  bool has_explicit_hold_reference() const
+  {
+    return std::isfinite(hold_reference_x_m_) &&
+           std::isfinite(hold_reference_y_m_) &&
+           std::isfinite(hold_reference_yaw_rad_);
+  }
+
   double current_x() const
   {
     return current_x_;
@@ -338,13 +380,23 @@ private:
     has_local_position_ = true;
 
     if (!position_locked_) {
-      hold_x_ = current_x_;
-      hold_y_ = current_y_;
-      hold_yaw_ = current_yaw_;
-      position_locked_ = true;
-      RCLCPP_INFO(this->get_logger(),
-                  "Locked reference hold position: X=%.2f, Y=%.2f, Yaw=%.2f rad",
-                  hold_x_, hold_y_, hold_yaw_);
+      if (has_explicit_hold_reference()) {
+        hold_x_ = hold_reference_x_m_;
+        hold_y_ = hold_reference_y_m_;
+        hold_yaw_ = hold_reference_yaw_rad_;
+        position_locked_ = true;
+        RCLCPP_INFO(this->get_logger(),
+                    "Locked explicit hold reference (PX4 local NED): X=%.2f, Y=%.2f, Yaw=%.2f rad",
+                    hold_x_, hold_y_, hold_yaw_);
+      } else {
+        hold_x_ = current_x_;
+        hold_y_ = current_y_;
+        hold_yaw_ = current_yaw_;
+        position_locked_ = true;
+        RCLCPP_INFO(this->get_logger(),
+                    "Locked reference hold position: X=%.2f, Y=%.2f, Yaw=%.2f rad",
+                    hold_x_, hold_y_, hold_yaw_);
+      }
     }
 
     const double current_alt = -current_z_;
@@ -490,6 +542,9 @@ private:
   double target_altitude_m_{2.0};
   double publish_rate_hz_{10.0};
   std::atomic<double> pending_publish_rate_hz_{0.0};
+  double hold_reference_x_m_{std::numeric_limits<double>::quiet_NaN()};
+  double hold_reference_y_m_{std::numeric_limits<double>::quiet_NaN()};
+  double hold_reference_yaw_rad_{std::numeric_limits<double>::quiet_NaN()};
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
 
   // Reference hold positions
