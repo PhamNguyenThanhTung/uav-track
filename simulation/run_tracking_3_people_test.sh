@@ -34,6 +34,7 @@ export PX4_GZ_WORLD="${WORLD_NAME}" PX4_GZ_MODEL_NAME=custom_x500_gimbal_down
 RUN_ID="tracking_3_people_$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${PROJECT_DIR}/evaluation/results/runs/${RUN_ID}"
 mkdir -p "${OUT}"
+if [[ "${TRACKING_T2D:-false}" == true ]]; then export T2D_OUT="${OUT}"; fi
 PERCEPTION_SOURCE_DIR="${TRACKING_PERCEPTION_SOURCE_DIR:-${PROJECT_DIR}/src/uav_perception}"
 cp "${PERCEPTION_SOURCE_DIR}/uav_perception/target_identity.py" "${OUT}/target_identity_snapshot.py"
 PIDS=()
@@ -49,6 +50,9 @@ start() {
     PIDS+=("${pid}")
     printf '%s\n' "${pid}" >"${OUT}/${name}.pid"
     echo "Started ${name}; log: ${OUT}/${name}.log"
+    if [[ "${TRACKING_T2D:-false}" == true ]]; then
+        python3 -c 'import json,sys,time; print(json.dumps(dict(event="launch_"+sys.argv[1],wall_ns=time.time_ns(),sim=None)))' "${name}" >>"${OUT}/startup_events.jsonl"
+    fi
 }
 local_position_sample() {
     timeout 4 ros2 topic echo --once --qos-durability volatile \
@@ -87,7 +91,7 @@ cleanup() {
     trap - EXIT INT TERM
     # A startup failure may leave physics paused; resume before requesting land.
     if [[ -f "${OUT}/startup_pause.log" ]] \
-        && ! rg -q 'data: true' "${OUT}/startup_resume.log" 2>/dev/null; then
+        && ! grep -q 'data: true' "${OUT}/startup_resume.log" 2>/dev/null; then
         gz service -s "/world/${WORLD_NAME}/control" --reqtype gz.msgs.WorldControl \
             --reptype gz.msgs.Boolean --timeout 5000 --req 'pause: false' \
             >"${OUT}/cleanup_resume.log" 2>&1 || true
@@ -222,25 +226,38 @@ BRIDGE_CONFIG="${OUT}/ros_gz_bridge.yaml"
 
 start agent MicroXRCEAgent udp4 -p 8888
 sleep 1
-start gazebo gz sim -r -s "${WORLD_FILE}"
+if [[ "${TRACKING_T2D:-false}" == true ]]; then
+    start startup_monitor python3 "${PROJECT_DIR}/evaluation/t2d_startup_monitor.py"
+    python3 - "${WORLD_FILE}" "${OUT}/instrumented_world.sdf" "${TRACKING_T2D_PLUGIN}" <<'PYXML'
+import sys
+import xml.etree.ElementTree as ET
+tree=ET.parse(sys.argv[1])
+ET.SubElement(tree.getroot().find("world"),"plugin",filename=sys.argv[3],name="Snapshots")
+tree.write(sys.argv[2],encoding="unicode")
+PYXML
+    WORLD_FILE="${OUT}/instrumented_world.sdf"
+fi
+gazebo_args=(sim -r -s "${WORLD_FILE}")
+[[ -n "${TRACKING_GZ_SEED:-}" ]] && gazebo_args+=(--seed "${TRACKING_GZ_SEED}")
+start gazebo gz "${gazebo_args[@]}"
 ready=false
 for _ in $(seq 1 35); do
     pid="$(cat "${OUT}/gazebo.pid")"
     if ! kill -0 "${pid}" 2>/dev/null; then echo "Gazebo exited; see ${OUT}/gazebo.log" >&2; exit 3; fi
-    if gz topic -l 2>/dev/null | rg -q "^/world/${WORLD_NAME}/clock$"; then ready=true; break; fi
+    if gz topic -l 2>/dev/null | grep -q "^/world/${WORLD_NAME}/clock$"; then ready=true; break; fi
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "Gazebo world clock not found." >&2; exit 4; }
 POSE_TOPIC="/world/${WORLD_NAME}/pose/info"
-if gz topic -l 2>/dev/null | rg -q "^${POSE_TOPIC}$"; then
+if gz topic -l 2>/dev/null | grep -q "^${POSE_TOPIC}$"; then
     start actor_pose_trace gz topic -e -t "${POSE_TOPIC}"
 fi
 start bridge env FASTRTPS_DEFAULT_PROFILES_FILE="${FASTDDS_DEFAULT_PROFILES_FILE:-${FASTRTPS_DEFAULT_PROFILES_FILE:-${PROJECT_DIR}/src/uav_perception/config/fastdds_images.xml}}" \
     ros2 run ros_gz_bridge parameter_bridge --ros-args -p "config_file:=${BRIDGE_CONFIG}"
 ready=false
 for _ in $(seq 1 30); do
-    if ros2 topic list 2>/dev/null | rg -q '^/clock$' \
-       && ros2 topic list 2>/dev/null | rg -q '^/custom_x500/camera/image_raw$'; then
+    if ros2 topic list 2>/dev/null | grep -q '^/clock$' \
+       && ros2 topic list 2>/dev/null | grep -q '^/custom_x500/camera/image_raw$'; then
         ready=true; break
     fi
     sleep 1
@@ -251,38 +268,64 @@ PX4_PID="$(cat "${OUT}/px4.pid")"
 ready=false
 for _ in $(seq 1 45); do
     if ! kill -0 "${PX4_PID}" 2>/dev/null; then echo "PX4 exited; see ${OUT}/px4.log" >&2; exit 5; fi
-    if ros2 topic list 2>/dev/null | rg -q '^/fmu/out/vehicle_local_position_v1$'; then ready=true; break; fi
+    if ros2 topic list 2>/dev/null | grep -q '^/fmu/out/vehicle_local_position_v1$'; then ready=true; break; fi
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "PX4 local-position topic was not found." >&2; exit 6; }
 
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/yaw_cmd std_msgs/msg/Float64 '{data: -1.5708}' >"${OUT}/gimbal_yaw.log" 2>&1 || true
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/pitch_cmd std_msgs/msg/Float64 '{data: 0.82}' >"${OUT}/gimbal_pitch.log" 2>&1 || true
-start altitude_control bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec ros2 run uav_control altitude_control --ros-args -p target_altitude_m:=3.0"
+alt_ctrl_args=(--ros-args -p target_altitude_m:=3.0)
+if [[ "${TRACKING_T2D:-false}" == true ]]; then
+    alt_ctrl_args+=(-p hold_reference_x_m:=0.0 -p hold_reference_y_m:=0.0 -p hold_reference_yaw_rad:=1.6733)
+fi
+start altitude_control bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec ros2 run uav_control altitude_control ${alt_ctrl_args[*]}"
 CONTROL_PID="$(cat "${OUT}/altitude_control.pid")"
 
-echo "Waiting for three consecutive telemetry samples at 2.75–3.25 m..."
-count=0
-for _ in $(seq 1 75); do
-    z="$(local_z || true)"
-    if [[ -n "${z}" ]] && awk -v z="${z}" 'BEGIN{if (z < -2.75 && z > -3.25) exit 0; exit 1}'; then
-        count=$((count + 1)); [[ ${count} -ge 3 ]] && break
-    else count=0; fi
-    sleep 1
-done
-if [[ ${count} -lt 3 ]]; then
-    echo "Stable hover was not observed; see ${OUT}/altitude_control.log" >&2
-    exit 7
+if [[ "${TRACKING_T2D:-false}" == true ]]; then
+    echo "Waiting for canonical position hold contract (10 consecutive samples at canonical XY+Z+yaw+vel)..."
+    ready=false
+    for _ in $(seq 1 75); do
+        if [[ -s "${OUT}/hover_ready.json" ]]; then ready=true; break; fi
+        if [[ -s "${OUT}/contract_failure.json" ]]; then
+            echo "Canonical hold contract failed: $(cat "${OUT}/contract_failure.json")" >&2
+            exit 7
+        fi
+        sleep 0.5
+    done
+    if [[ "${ready}" != true ]]; then
+        echo "Canonical position hold contract was NOT satisfied before deadline; see ${OUT}/altitude_control.log" >&2
+        exit 7
+    fi
+    echo "Canonical position hold contract SATISFIED; starting lateral handoff."
+else
+    echo "Waiting for three consecutive telemetry samples at 2.75–3.25 m..."
+    count=0
+    for _ in $(seq 1 75); do
+        z="$(local_z || true)"
+        if [[ -n "${z}" ]] && awk -v z="${z}" 'BEGIN{if (z < -2.75 && z > -3.25) exit 0; exit 1}'; then
+            count=$((count + 1)); [[ ${count} -ge 3 ]] && break
+        else count=0; fi
+        sleep 1
+    done
+    if [[ ${count} -lt 3 ]]; then
+        echo "Stable hover was not observed; see ${OUT}/altitude_control.log" >&2
+        exit 7
+    fi
+    echo "Stable hover observed (NED z=${z} m); starting production BoT-SORT perception."
 fi
-echo "Stable hover observed (NED z=${z} m); starting production BoT-SORT perception."
 export PYTHONPATH="${PERCEPTION_SOURCE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 OBSERVER="${SOFTWARE_DIR}/venvs/yolo26/bin/python"
 [[ -x "${OBSERVER}" ]] || { echo "YOLO26 virtualenv Python is missing." >&2; exit 8; }
 if [[ "${TRACKING_LATERAL:-false}" == true ]]; then
     # Test-only handoff after stable hover. Both streams hold the same point
     # during startup; only the scripted stream remains for the actual maneuver.
+    lat_ctrl_args=(--output-dir "${OUT}" --ros-args -p use_sim_time:=true)
+    if [[ "${TRACKING_T2D:-false}" == true ]]; then
+        lat_ctrl_args+=(-p canonical_x_m:=0.0 -p canonical_y_m:=0.0 -p canonical_yaw_rad:=1.6733)
+    fi
     start lateral_control "${OBSERVER}" "${PROJECT_DIR}/evaluation/scripted_lateral_flight.py" \
-        --output-dir "${OUT}" --ros-args -p use_sim_time:=true
+        "${lat_ctrl_args[@]}"
     ready=false
     for _ in $(seq 1 40); do
         if [[ -s "${OUT}/lateral_ready.json" ]]; then ready=true; break; fi
@@ -298,28 +341,32 @@ fi
 gz service -s "/world/${WORLD_NAME}/control" --reqtype gz.msgs.WorldControl \
     --reptype gz.msgs.Boolean --timeout 5000 --req 'pause: true' \
     >"${OUT}/startup_pause.log" 2>&1
-rg -q 'data: true' "${OUT}/startup_pause.log" \
+grep -q 'data: true' "${OUT}/startup_pause.log" \
     || { echo "Could not pause scenario during perception startup." >&2; exit 8; }
 observer_args=(--output-dir "${OUT}" --world "${WORLD_NAME}" --stop-sim-time "${STOP_SIM_TIME}")
 [[ "${TRACKING_GUARD_DEBUG:-false}" == true ]] && observer_args+=(--guard-debug)
 [[ "${TRACKING_LATERAL:-false}" == true ]] && observer_args+=(--lateral-motion)
-start observer "${OBSERVER}" "${PROJECT_DIR}/evaluation/observe_botsort_sim.py" "${observer_args[@]}"
+start observer "${OBSERVER}" "${TRACKING_OBSERVER_SCRIPT:-${PROJECT_DIR}/evaluation/observe_botsort_sim.py}" "${observer_args[@]}"
 OBSERVER_PID="$(cat "${OUT}/observer.pid")"
-start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m uav_perception.yolo_detector --ros-args -p use_sim_time:=true -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=false -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"
+start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m ${TRACKING_PERCEPTION_MODULE:-uav_perception.yolo_detector} --ros-args -p use_sim_time:=true -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=${TRACKING_GIMBAL_TRACKING:-false} -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"
 ready=false
 for _ in $(seq 1 45); do
     perception_pid="$(cat "${OUT}/perception.pid")"
     if ! kill -0 "${perception_pid}" 2>/dev/null; then
         echo "Production perception exited; see ${OUT}/perception.log" >&2; exit 8
     fi
-    if ros2 topic list 2>/dev/null | rg -q '^/yolo/telemetry$'; then ready=true; break; fi
+    if ros2 topic list 2>/dev/null | grep -q '^/yolo/telemetry$'; then
+        if [[ "${TRACKING_T2D:-false}" != true || ( -s "${OUT}/perception_ready.json" && -s "${OUT}/observer_ready.json" ) ]]; then
+            ready=true; break
+        fi
+    fi
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "Production perception topics were not created." >&2; exit 8; }
 gz service -s "/world/${WORLD_NAME}/control" --reqtype gz.msgs.WorldControl \
     --reptype gz.msgs.Boolean --timeout 5000 --req 'pause: false' \
     >"${OUT}/startup_resume.log" 2>&1
-rg -q 'data: true' "${OUT}/startup_resume.log" \
+grep -q 'data: true' "${OUT}/startup_resume.log" \
     || { echo "Could not resume scenario after perception startup." >&2; exit 8; }
 if command -v nvidia-smi >/dev/null 2>&1; then
     start gpu_metrics nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.total \

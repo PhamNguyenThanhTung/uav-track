@@ -188,15 +188,26 @@ class ProductionObserver(Node):
         encoded = row.pop('image_jpeg')
         if encoded is not None:
             image = cv2.imdecode(np.frombuffer(base64.b64decode(encoded), dtype=np.uint8), cv2.IMREAD_COLOR)
-            masks = costume_masks(image)
-            row['visible'] = {person: int(mask.sum()) >= self.args.visible_pixels
-                              for person, mask in masks.items()}
-            for observation in row['observations']:
-                actor, fraction = classify_box(masks, observation['bbox'])
-                observation['actor_label'] = actor
-                observation['actor_fraction'] = fraction
-            bbox = row['guard']['after']['bbox']
-            row['accepted_actor'] = classify_box(masks, bbox)[0] if bbox is not None else None
+            if image is not None:
+                masks = costume_masks(image)
+                row['visible'] = {person: int(mask.sum()) >= self.args.visible_pixels
+                                  for person, mask in masks.items()}
+                for observation in row['observations']:
+                    actor, fraction = classify_box(masks, observation['bbox'])
+                    observation['actor_label'] = actor
+                    observation['actor_fraction'] = fraction
+                bbox = row.get('guard', {}).get('after', {}).get('bbox')
+                row['accepted_actor'] = classify_box(masks, bbox)[0] if bbox is not None else None
+                camera = row.get('camera_target')
+                row['camera_target_actor'] = classify_box(masks, camera['bbox'])[0] if camera else None
+                provisional = row.get('provisional_candidate')
+                row['provisional_candidate_actor'] = (
+                    classify_box(masks, provisional['bbox'])[0] if provisional else None)
+                if row.get('detection_bboxes') is not None:
+                    row['detection_actor_labels'] = [
+                        {'actor_label': actor, 'actor_fraction': fraction}
+                        for actor, fraction in (classify_box(masks, box) for box in row['detection_bboxes'])
+                    ]
         self.trace_file.write(json.dumps(row)+'\n')
 
     def _flush(self, ns):
