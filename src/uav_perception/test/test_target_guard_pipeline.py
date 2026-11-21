@@ -103,6 +103,7 @@ def _node_harness(outputs, stamp_now_sec=100.05):
     node.frame_freshness = ImageFreshnessGuard(max_age_sec=0.75, receipt_timeout_sec=1.0)
     node.get_clock = lambda: _Clock(round(stamp_now_sec * 1e9))
     node.get_logger = lambda: _Logger()
+    node.camera_provisional_mode = "off"
     node.enable_auxiliary_appearance = True
     node.enable_gimbal_tracking = True
     node.publish_annotated = False
@@ -166,6 +167,7 @@ def test_provisional_gimbal_continuation_keeps_native_output_and_timer():
         [_observation([1.0, 0.0, 0.0])],
         [_observation([0.0, 1.0, 0.0])],
     ])
+    node.camera_provisional_mode = "on"
 
     PerceptionNode.process_frame(node, _image(100.0))
     assert len(node.detections_pub.messages[-1].detections) == 1
@@ -179,6 +181,28 @@ def test_provisional_gimbal_continuation_keeps_native_output_and_timer():
     assert node.target_manager.tracked_bbox is None
     assert len(node.detections_pub.messages[-1].detections) == 0
     assert node.gimbal_controller.calls == 2
+    assert node.target_manager.accepted_observation_count == 1
+
+
+def test_provisional_gimbal_continuation_off_mode_blocks_provisional_gimbal():
+    node = _node_harness([
+        [_observation([1.0, 0.0, 0.0])],
+        [_observation([0.0, 1.0, 0.0])],
+    ])
+    node.camera_provisional_mode = "off"
+
+    PerceptionNode.process_frame(node, _image(100.0))
+    assert len(node.detections_pub.messages[-1].detections) == 1
+    assert node.gimbal_controller.calls == 1
+    assert node.target_manager.last_track_seen_time == 100.0
+
+    PerceptionNode.process_frame(node, _image(100.1))
+
+    assert node.tracking_status == TrackingStatus.UNCERTAIN
+    assert node.target_manager.last_track_seen_time == 100.0
+    assert node.target_manager.tracked_bbox is None
+    assert len(node.detections_pub.messages[-1].detections) == 0
+    assert node.gimbal_controller.calls == 1
     assert node.target_manager.accepted_observation_count == 1
 
 
@@ -435,6 +459,7 @@ def test_provisional_is_not_carried_into_empty_frame_or_watchdog():
         [_observation([.7, .71414284, 0.])],
         [],
     ])
+    node.camera_provisional_mode = "on"
     PerceptionNode.process_frame(node, _image(100.))
     PerceptionNode.process_frame(node, _image(100.1))
     assert node.gimbal_controller.calls == 2

@@ -348,7 +348,7 @@ observer_args=(--output-dir "${OUT}" --world "${WORLD_NAME}" --stop-sim-time "${
 [[ "${TRACKING_LATERAL:-false}" == true ]] && observer_args+=(--lateral-motion)
 start observer "${OBSERVER}" "${TRACKING_OBSERVER_SCRIPT:-${PROJECT_DIR}/evaluation/observe_botsort_sim.py}" "${observer_args[@]}"
 OBSERVER_PID="$(cat "${OUT}/observer.pid")"
-start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m ${TRACKING_PERCEPTION_MODULE:-uav_perception.yolo_detector} --ros-args -p use_sim_time:=true -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=${TRACKING_GIMBAL_TRACKING:-false} -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"
+start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m ${TRACKING_PERCEPTION_MODULE:-uav_perception.yolo_detector} --ros-args -p use_sim_time:=true -p camera_provisional_mode:=${TRACKING_CAMERA_PROVISIONAL:-off} -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=${TRACKING_GIMBAL_TRACKING:-false} -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"
 ready=false
 for _ in $(seq 1 45); do
     perception_pid="$(cat "${OUT}/perception.pid")"

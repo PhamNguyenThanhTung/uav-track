@@ -29,7 +29,7 @@ from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithP
 from ament_index_python.packages import get_package_share_directory
 
 from uav_perception.target_identity import TargetIdentityManager
-from uav_perception.target_output import camera_target
+from uav_perception.target_output import camera_target, route_camera_output
 from uav_perception.gimbal_controller import GimbalController
 from uav_perception.image_utils import image_to_bgr, bgr_to_ros_bytes
 from uav_perception.detection_utils import detector_only_message
@@ -71,6 +71,7 @@ class PerceptionNode(Node):
             self.declare_parameter('use_sim_time', False)
 
         # Gimbal Controller Parameters
+        self.declare_parameter('camera_provisional_mode', 'off')
         self.declare_parameter('enable_gimbal_tracking', True)
         self.declare_parameter('k_yaw', 0.00045)
         self.declare_parameter('k_pitch', 0.00045)
@@ -106,6 +107,8 @@ class PerceptionNode(Node):
         self.max_image_age_sec = float(self.get_parameter('max_image_age_sec').value)
         self.camera_watchdog_sec = float(self.get_parameter('camera_watchdog_sec').value)
 
+        self.camera_provisional_mode = str(self.get_parameter('camera_provisional_mode').value).lower()
+        route_camera_output(None, self.camera_provisional_mode)
         self.enable_gimbal_tracking = bool(self.get_parameter('enable_gimbal_tracking').value)
         self.k_yaw = float(self.get_parameter('k_yaw').value)
         self.k_pitch = float(self.get_parameter('k_pitch').value)
@@ -123,6 +126,7 @@ class PerceptionNode(Node):
         self.get_logger().info(f'Model:             {self.model_name}')
         self.get_logger().info(f'ROS simulation clock: {self.use_sim_time}')
         self.get_logger().info(f'Gimbal Tracking:   {self.enable_gimbal_tracking}')
+        self.get_logger().info(f'Camera provisional mode: {self.camera_provisional_mode}')
 
         self.tracking_pipeline = TrackingPipeline(
             model_name=self.model_name,
@@ -413,7 +417,8 @@ class PerceptionNode(Node):
             stamp_ns, self.get_clock().now().nanoseconds).accepted
         camera_output = camera_target(
             self.target_manager, active_tracks, before_target, stamp_ns, camera_fresh)
-        camera_bbox = camera_output.bbox if camera_output is not None else None
+        gimbal_output = route_camera_output(camera_output, self.camera_provisional_mode)
+        camera_bbox = gimbal_output.bbox if gimbal_output is not None else None
         # 5. Gimbal Visual Servoing Controller
         if camera_bbox is not None and self.enable_gimbal_tracking:
             yaw, pitch, err_x, err_y = self.gimbal_controller.compute_control(
@@ -456,7 +461,8 @@ class PerceptionNode(Node):
         if self.guard_debug_pub is not None:
             if output_freshness.accepted:
                 self._emit_guard_debug(active_tracks, current_time, [d[:4] for d in person_detections],
-                                       self.tracking_pipeline.last_gmc_warp, img_bgr, camera_output=camera_output)
+                                       self.tracking_pipeline.last_gmc_warp, img_bgr,
+                                       camera_output=gimbal_output, candidate_output=camera_output)
             else:
                 self._emit_guard_debug([], source_now, None,
                                        self.tracking_pipeline.last_gmc_warp)
@@ -625,7 +631,7 @@ class PerceptionNode(Node):
                 'Camera stream stale by source-clock age; target output cleared and gimbal setpoint held.'
             )
 
-    def _emit_guard_debug(self, observations, source_time, detection_bboxes, warp, image=None, camera_output=None):
+    def _emit_guard_debug(self, observations, source_time, detection_bboxes, warp, image=None, camera_output=None, candidate_output=None):
         # Evaluation-only images/embeddings; neither labels nor scores are fed
         # back into selection. Off by default. JPEG avoids a second image stream
         # dropping frames and making a recorded replay incomplete.
@@ -643,9 +649,10 @@ class PerceptionNode(Node):
             camera_target=None if camera_output is None else dict(
                 bbox=camera_output.bbox, raw_id=camera_output.raw_id,
                 source_stamp_ns=camera_output.source_stamp_ns, provisional=camera_output.provisional),
-            provisional_eligible=camera_output is not None and camera_output.provisional,
+            provisional_eligible=candidate_output is not None and candidate_output.provisional,
             camera_target_kind=('none' if camera_output is None else
                                 'provisional' if camera_output.provisional else 'trusted'),
+            camera_provisional_mode=self.camera_provisional_mode,
             gimbal_tracking=self.enable_gimbal_tracking,
             gimbal_command=[self.current_yaw, self.current_pitch],
             image_size=None if image is None else [image.shape[1], image.shape[0]],

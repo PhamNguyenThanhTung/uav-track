@@ -87,6 +87,8 @@ The pretrained GPU ReID smoke test is opt-in and can be run with `RUN_BOTSORT_RE
 
 ### Provisional camera continuation
 
+Disabled by default (`camera_provisional_mode:=off`). `shadow` records candidates without driving the gimbal; `on` routes them to the gimbal. T2C runtime acceptance failed; `on` is for evaluation only.
+
 After a native appearance-only continuation rejection, a fresh, clean, same-ID
 measurement with valid motion and no competing identity or unresolved overlap
 can supply a provisional camera/gimbal bbox. Native detections and identity

@@ -52,6 +52,7 @@ def main():
                    TRACKING_GUARD_DEBUG="true",TRACKING_LATERAL="true",
                    TRACKING_WORLD="target_reacquisition_test",TRACKING_GIMBAL_TRACKING="true",
                    TRACKING_STOP_SIM_TIME="236.0",
+                   TRACKING_CAMERA_PROVISIONAL=("on" if switch == "ON" else "off"),
                    PYTHONPATH=str(ROOT/"evaluation")+os.pathsep+env.get("PYTHONPATH",""))
         command=["bash","simulation/run_tracking_3_people_test.sh"]
         begin=datetime.datetime.now(datetime.timezone.utc).isoformat()

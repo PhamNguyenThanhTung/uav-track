@@ -12,6 +12,18 @@ class TargetOutput:
     provisional: bool
 
 
+PROVISIONAL_MODES = ("off", "shadow", "on")
+
+
+def route_camera_output(output, mode):
+    """Return the output allowed to drive the gimbal for the given mode."""
+    if mode not in PROVISIONAL_MODES:
+        raise ValueError(f"camera_provisional_mode must be one of {PROVISIONAL_MODES}, got {mode!r}")
+    if output is not None and output.provisional and mode != "on":
+        return None
+    return output
+
+
 def camera_target(manager, observations, before, source_stamp_ns, source_fresh):
     # provisional target is allowed for camera/gimbal continuation only, not trusted identity learning or flight control.
     if not source_fresh:

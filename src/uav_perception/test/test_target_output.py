@@ -2,7 +2,7 @@ import pickle
 import pytest
 
 from uav_perception.target_identity import TargetIdentityManager
-from uav_perception.target_output import camera_target
+from uav_perception.target_output import TargetOutput, camera_target, route_camera_output
 
 
 def observation(feature=(1., 0.), **fields):
@@ -76,3 +76,28 @@ def test_each_crop_and_motion_gate_rejects(field,value):
     frozen=pickle.dumps(manager.__dict__)
     assert camera_target(manager,obs,before,1100000000,True) is None
     assert pickle.dumps(manager.__dict__)==frozen
+
+
+@pytest.mark.parametrize("mode", ["off", "shadow", "on"])
+@pytest.mark.parametrize("kind", ["none", "trusted", "provisional"])
+def test_route_camera_output_matrix(mode, kind):
+    if kind == "none":
+        inp = None
+    elif kind == "trusted":
+        inp = TargetOutput(bbox=(10., 10., 20., 20.), raw_id="1", source_stamp_ns=1000, provisional=False)
+    else:
+        inp = TargetOutput(bbox=(10., 10., 20., 20.), raw_id="1", source_stamp_ns=1000, provisional=True)
+
+    out = route_camera_output(inp, mode)
+    if kind == "provisional":
+        if mode == "on":
+            assert out == inp
+        else:
+            assert out is None
+    else:
+        assert out == inp
+
+
+def test_route_camera_output_invalid_mode():
+    with pytest.raises(ValueError, match="camera_provisional_mode must be one of"):
+        route_camera_output(None, "invalid_mode")
