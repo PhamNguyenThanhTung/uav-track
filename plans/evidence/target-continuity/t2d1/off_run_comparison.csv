@@ -1,0 +1,18 @@
+metric,off_1,off_2,off_3,max_pair_delta,gate,passed
+UAV X @39 (m),0.00068,-0.04310,-0.00882,0.04378,<= 0.02 m,False
+UAV Y @39 (m),-2.00035,-1.99509,-1.99468,0.00567,<= 0.02 m,False
+UAV Z @39 (m),2.99158,2.98783,2.97794,0.01364,<= 0.02 m,False
+UAV 3D Position Delta @39 (m),ref,pair,pair,0.04425,<= 0.0200 m (2 cm),False
+UAV Attitude Delta @39 (rad),"roll=-0.0022, pitch=-0.0001, yaw=-0.0335","roll=-0.0018, pitch=-0.0015, yaw=-0.0286","roll=0.0019, pitch=-0.0003, yaw=-0.0140",0.01990,<= 0.0100 rad,False
+linear velocity @39 (m/s),0.00557,0.05328,0.02972,0.05328,<= 0.0500 m/s,False
+angular velocity @39 (rad/s),0.00720,0.01165,0.00397,0.01165,<= 0.0500 rad/s,True
+"camera pose @39 [X, Y, Z] (m)","[0.008, -1.780, 3.086]","[-0.037, -1.775, 3.082]","[-0.006, -1.775, 3.073]",0.04544,<= 0.0200 m,False
+enrollment time (sim s),40.000,40.000,40.000,0.000,fixed (diff = 0.000 s),True
+actor max delta @39 (m),0.000,0.000,0.000,0.00000,<= 0.0100 m,True
+"bbox at enrollment [x, y, w, h]","[188.4, 222.2, 443.6, 534.6]","[217.4, 224.7, 464.5, 533.2]","[203.9, 212.9, 456.2, 531.1]",downstream metric,informational,True
+appearance at enrollment,-1.0000,-1.0000,-1.0000,downstream metric,informational,True
+first native guard reason,initial_selection,initial_selection,initial_selection,downstream metric,informational,True
+native accepted count,692,589,590,103,informational,True
+Stage A bbox MAE (px),ref,pair,pair,0.00,informational,True
+Stage A appearance MAE,ref,pair,pair,0.0000,informational,True
+Stage A raw_id agreement,ref,pair,pair,1.0000,informational,True

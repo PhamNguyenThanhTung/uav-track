@@ -1,0 +1,110 @@
+{
+  "verdict": "T2D.2 BLOCKED — UNEXPECTED RUNTIME/INTERFACE BLOCKER",
+  "blocker_reason": "Host NVIDIA GPU unlinked by kernel (CUDA Error 101, torch.cuda.is_available()=False) aborted perception at sim 27.4 s; uav_perception is read-only and requires CUDAExecutionProvider.",
+  "production_interface": {
+    "files_modified": [
+      "src/uav_control/src/altitude_control.cpp",
+      "src/uav_control/test/test_altitude_control.cpp"
+    ],
+    "parameters": [
+      {
+        "name": "hold_reference_x_m",
+        "type": "double",
+        "default": "NaN",
+        "frame": "PX4 local NED"
+      },
+      {
+        "name": "hold_reference_y_m",
+        "type": "double",
+        "default": "NaN",
+        "frame": "PX4 local NED"
+      },
+      {
+        "name": "hold_reference_yaw_rad",
+        "type": "double",
+        "default": "NaN",
+        "frame": "PX4 local NED"
+      }
+    ],
+    "activation_rule": "all-or-nothing (requires std::isfinite on all 3 parameters)",
+    "backward_compatibility": "100% verified; defaults preserve telemetry self-capture",
+    "dynamic_mutation": "strictly rejected by on_set_parameters callback"
+  },
+  "unit_tests": {
+    "total": 32,
+    "passed": 32,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 2,
+    "linters_cpplint": "0 problems",
+    "linters_uncrustify": "0 style divergences"
+  },
+  "canonical_reference_contract": {
+    "canonical_ned": {
+      "hold_reference_x_m": 0.0,
+      "hold_reference_y_m": 0.0,
+      "hold_reference_yaw_rad": 1.6733,
+      "target_altitude_m": 3.0
+    },
+    "canonical_world": {
+      "position_xyz_m": [0.0, -2.0, 3.0],
+      "yaw_rad": 0.0
+    }
+  },
+  "sitl_hover_contract_results": {
+    "gate_tolerances": {
+      "xy_m": 0.05,
+      "z_m": 0.10,
+      "yaw_rad": 0.03,
+      "lin_vel_mps": 0.05,
+      "consecutive_samples": 10,
+      "deadline_sim_s": 39.0
+    },
+    "runs": [
+      {
+        "name": "OFF-1",
+        "readiness_sim_s": 26.652,
+        "errors": {
+          "xy_err_m": 0.0314,
+          "z_err_m": 0.0438,
+          "yaw_err_rad": 0.00396,
+          "lin_vel_mps": 0.0361
+        },
+        "hover_contract_passed": true,
+        "cleanup_landing_passed": true
+      },
+      {
+        "name": "OFF-2",
+        "readiness_sim_s": 32.788,
+        "errors": {
+          "xy_err_m": 0.0445,
+          "z_err_m": 0.0762,
+          "yaw_err_rad": 0.00249,
+          "lin_vel_mps": 0.0403
+        },
+        "hover_contract_passed": true,
+        "cleanup_landing_passed": true
+      },
+      {
+        "name": "OFF-3",
+        "readiness_sim_s": 23.572,
+        "errors": {
+          "xy_err_m": 0.0455,
+          "z_err_m": 0.0629,
+          "yaw_err_rad": 0.00082,
+          "lin_vel_mps": 0.0404
+        },
+        "hover_contract_passed": true,
+        "cleanup_landing_passed": true
+      }
+    ],
+    "all_runs_hover_passed": true
+  },
+  "runtime_blocker_details": {
+    "error": "CUDA error 101: invalid device ordinal",
+    "kernel_log": "NVRM: Attempting to remove device 0000:01:00.0 with non-zero usage count!",
+    "perception_fatal_message": "CUDA requested but torch.cuda.is_available() is False!",
+    "perception_exit_sim_s": 27.4,
+    "recovery_requirement": "Host machine reboot or display manager restart with root privileges"
+  }
+}

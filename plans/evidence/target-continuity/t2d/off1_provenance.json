@@ -1,0 +1,68 @@
+{
+  "run": "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T184420Z",
+  "start": "2026-11-18T18:44:19.752692+00:00",
+  "end": "2026-11-18T18:48:41.010428+00:00",
+  "exit_code": 0,
+  "provenance": {
+    "head": "c11deb18c843261c0e0606e8a1026e5aacd4a8b3",
+    "diff_sha256": "b6708ab3a87a12c3554c57d82b05bb2df34f6b43e8e9c213d7eedf24cb2c3164",
+    "files": {
+      "src/uav_perception/uav_perception/frame_freshness.py": "b6db771672987528b714141ae7ff64afa60cc7a2e236d7f7c788db5b49b9d3a2",
+      "src/uav_perception/uav_perception/target_output.py": "fd16c56d484b3571dc5a228c9559c541dbc2d751435ba269cfdb8b633d9dc919",
+      "src/uav_perception/uav_perception/__init__.py": "e641ee191f11aff4d6de470eccf5f3383e4baf62f8b34f1db644afcc3b40c93b",
+      "src/uav_perception/uav_perception/yolo_detector.py": "a1549c57af206f92a028fda9a8aab9948e072ff0a17f7f32bfa875c0124a093c",
+      "src/uav_perception/uav_perception/perception_node.py": "98da47bf8233ac925090b968753097fb0ab3f022b5f181c2d91363db7b5ff97c",
+      "src/uav_perception/uav_perception/clock_metrics.py": "c9c53d6c5276944d3783dff6da16489d660306013c61e438058e135ba56f5047",
+      "src/uav_perception/uav_perception/gpu_inference.py": "19818e9c379dd6703fa48a4fde3b6295a9c01f7863bed30bab0aba3ecf143374",
+      "src/uav_perception/uav_perception/image_utils.py": "0403f48403921e7274f6b4d2a38aaf09d60344fa5efaaf9aba6bcc7a850925b9",
+      "src/uav_perception/uav_perception/target_identity.py": "96971aea7eca9a528b3af9fca05ea8d6fd6615970997712abfce583c133f786c",
+      "src/uav_perception/uav_perception/botsort_adapter.py": "f3f7f3b6a08a36b6b0963ab021b07583a59a6d9132a10657e2c04bb3707e08de",
+      "src/uav_perception/uav_perception/gimbal_controller.py": "194c4d963a2f64ee0f567e5f3bc3225c1dbe46fef98831031f1c74704a58f039",
+      "src/uav_perception/uav_perception/telemetry_utils.py": "1ce73cbe6c67392f8533aa215c84d359df0bde8ad255fa672a15b72a2e1cbba0",
+      "src/uav_perception/uav_perception/detection_utils.py": "419cfa3f133ec53d86106669274e7ebabf5c157becc4b8d495ef208b5ecd51e1",
+      "src/uav_perception/uav_perception/tracking.py": "bb4ff93fa65fd00fdfdd35b4639ea0c27cb442ef91667b91df8e734bcaa142c2",
+      "src/uav_perception/config/botsort.yaml": "0938f0345795f058613f9aa692e59b7bd94b4a29cbbcce718cc88d54b1d73c43",
+      "src/uav_perception/config/fastdds_images.xml": "fa7b24049bc6a52082dc35d4ddbf10fe06f137df6b5384332efecef13653ff3f",
+      "simulation/worlds/target_reacquisition_test.sdf": "87853894cb3c9491729fb345b517ba8f07a24be3ab497b0c9339ee65017122cb",
+      "evaluation/observe_botsort_sim.py": "5f1287f593515bf67c677efdb17aa25135d45f2fc2b1819c53cbe5b0bfec9461",
+      "evaluation/matched_perception.py": "abfa1f9ac246f4e720b9422451224acaa91ee506fe45b909f8c34f178249ac01",
+      "evaluation/provisional_modes.py": "324c0326ae44e4f3138217f0bebccef8e032569d7d9ce446bfaa7122a6facb5f",
+      "simulation/run_tracking_3_people_test.sh": "4cf31c46c182c9811841a71bffa8ef4cb2beb364c074cbc3f7ea58730814cf3e"
+    },
+    "models": {
+      "/home/tung/.cache/ultralytics/yolo26n.pt": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "/home/tung/.cache/uav_perception/yolo26n-reid.onnx": "8529c383197ae4c468eda535d1b165f8b4162cf17bf5fbcff49c7cb6455bc0bb"
+    },
+    "build_files": {
+      "install/uav_control/lib/uav_control/altitude_control": "ad46bc58b01799176a9bd73adf3ace6b88c4b7c0c3136a74149b2644b74afc1a",
+      "install/uav_perception/lib/uav_perception/yolo_detector": "c5863d0bdd914b920d9d28c9c00cb1e8695a5c14d52a4bd44c3eb48d1f961428"
+    },
+    "seed": "0",
+    "environment": {
+      "DISPLAY": ":1"
+    },
+    "t2d": {
+      "evaluation/t2d_startup_monitor.py": "a46284b45eaf57bda5f45564b06173a4222cd0a2d26c49cdb54c80d2bea29897",
+      "evaluation/t2d_perception.py": "e3b72742dd0344db577ddf41a109c0c73070ddaa937686da40fa6045ece90a51",
+      "evaluation/t2d_observer.py": "7d5872713b8c22c8ee0f8ac02de21e5574301ba77f96a7d91c16b1387ee6a6ce",
+      "evaluation/scenario_contract.py": "ed19205d37d7c3cbe16fc1aaa82bdf3fa49d74537390c2be1687d855acc7e8b0"
+    },
+    "world_snapshot_plugin_sha256": "22d709c6750401fa7b4f6d4a2d83864c93e0c894acc69156edcabadeb9af819a"
+  },
+  "alive": [],
+  "settings": {
+    "TRACKING_GZ_SEED": "0",
+    "MATCHED_PROVISIONAL": "OFF",
+    "TRACKING_PERCEPTION_MODULE": "t2d_perception",
+    "TRACKING_OBSERVER_SCRIPT": "/home/tung/workspace/job/robotic/uavtrack/evaluation/t2d_observer.py",
+    "TRACKING_T2D": "true",
+    "TRACKING_T2D_PLUGIN": "/tmp/libt2d_snapshots.so",
+    "TRACKING_GUARD_DEBUG": "true",
+    "TRACKING_LATERAL": "true",
+    "TRACKING_WORLD": "target_reacquisition_test",
+    "TRACKING_GIMBAL_TRACKING": "true",
+    "TRACKING_STOP_SIM_TIME": "236.0",
+    "PYTHONHASHSEED": "0"
+  },
+  "cleanup": "landed=true\nland_command_exit=0\nland_request_epoch_us=1795027707801549\ntelemetry_checked_at_us=1795027717954762\ntelemetry_landed=true\narming_state=1\nlocal_z_m=-0.017182782292366028\nland_timestamp_us=1795027717758311\nstatus_timestamp_us=1795027716782268\nposition_timestamp_us=1795027716782268\nobserver_exit=0\nexit_status=0\n"
+}

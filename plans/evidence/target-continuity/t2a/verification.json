@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "cwd": "/home/tung/workspace/job/robotic/uavtrack",
+  "command": "../software/venvs/yolo26/bin/python plans/evidence/target-continuity/t2a/diagnose_yaw.py",
+  "capture": "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T014217Z",
+  "capture_manifest_project_commit": "c11deb1",
+  "snapshot_equals_current_manager": true,
+  "replay_manager_parameters": {
+    "coasting_timeout_sec": 2.5,
+    "debug_enabled": true
+  },
+  "trace_rows": 5127,
+  "replay_mismatches": 0,
+  "yaw_stage_rows": 117,
+  "yaw_abstention_rows": 61,
+  "cluster_count": 4,
+  "outcome_sum": 5127,
+  "stage_event_sum": 5127,
+  "output_files": [
+    "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T014217Z/t2a/yaw_abstain_frames.csv",
+    "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T014217Z/t2a/yaw_clusters.json",
+    "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T014217Z/t2a/yaw_diagnosis.md"
+  ],
+  "sitl_or_simulation_run": false
+}

@@ -1,0 +1,22 @@
+run,milestone,sim_time,world_x,world_y,world_z,roll,pitch,yaw,lin_vel,ang_vel,active_setpoint,details
+OFF-1,spawn_pose,0.0,0,-2,0.23984319999999998,,,,0.0,0.0,none,initial gazebo spawn
+OFF-1,px4_boot_first_position,12.76,-0.006041897926479578,0.028898147866129875,-0.043071895837783813,,,,,,none,PX4 initial EKF local position valid
+OFF-1,px4_arm,13.82,-0.00521,0.01996,-0.04264,,,1.67389,0.023839129598204712,0.0,offboard,arming_state=2 (ARMED)
+OFF-1,takeoff_climb,17.62,0.23316,0.02231,-0.5287,,,1.65854,1.5919859229905269,0.0,"[nan, nan, nan]",altitude climbing through 0.5 m
+OFF-1,reference_hold_locked,13.82,0.0,0.0,-3.0,,,1.6733,0.0,0.0,"[0.0, 0.0, -3.0, 1.6733]","canonical reference locked: X=0.0, Y=0.0, Yaw=1.6733 rad"
+OFF-1,hover_readiness,24.6,-0.033580850809812546,-0.0008398551726713777,-2.9267024993896484,,,1.6739697456359863,0.045169780832263765,0.0,"canonical [0.0, 0.0, -3.0, 1.6733]","10 consecutive samples within contract; errors={'xy_err_m': 0.03359135153312458, 'z_err_m': 0.07329750061035156, 'yaw_err_rad': 0.0006697456359863185, 'lin_vel_mps': 0.045169780832263765, 'ang_vel_rps': 0.0}"
+OFF-1,sim_39_gate,39,0.0006760207072169273,-2.000345139016137,2.9915768977013806,-0.0021864626889991157,-7.438751946989052e-05,-0.033513064851077544,0.005567065645756023,0.007202415320940803,"canonical [0.0, 0.0, -3.0, 1.6733]",pre-enrollment evaluation gate checkpoint
+OFF-2,spawn_pose,0.0,0,-2,0.23984319999999998,,,,0.0,0.0,none,initial gazebo spawn
+OFF-2,px4_boot_first_position,11.252,-0.007900129072368145,0.03310994431376457,-0.013018950819969177,,,,,,none,PX4 initial EKF local position valid
+OFF-2,px4_arm,12.352,-0.02642,0.03746,-0.0151,,,1.67568,0.012619766241892122,0.0,offboard,arming_state=2 (ARMED)
+OFF-2,takeoff_climb,16.228,0.21839,0.04216,-0.50043,,,1.66461,1.579339373598974,0.0,"[nan, nan, nan]",altitude climbing through 0.5 m
+OFF-2,reference_hold_locked,12.352,0.0,0.0,-3.0,,,1.6733,0.0,0.0,"[0.0, 0.0, -3.0, 1.6733]","canonical reference locked: X=0.0, Y=0.0, Yaw=1.6733 rad"
+OFF-2,hover_readiness,23.704,-0.03951255604624748,-0.02456742897629738,-2.960833787918091,,,1.6780498027801514,0.03695606043193049,0.0,"canonical [0.0, 0.0, -3.0, 1.6733]","10 consecutive samples within contract; errors={'xy_err_m': 0.04652741828012021, 'z_err_m': 0.03916621208190918, 'yaw_err_rad': 0.004749802780151358, 'lin_vel_mps': 0.03695606043193049, 'ang_vel_rps': 0.0}"
+OFF-2,sim_39_gate,39,-0.043099661085849804,-1.9950864814292504,2.987834634910437,-0.0018141268458613555,-0.0014845255516971537,-0.02861112523518607,0.05327505372504878,0.011650045476317683,"canonical [0.0, 0.0, -3.0, 1.6733]",pre-enrollment evaluation gate checkpoint
+OFF-3,spawn_pose,0.0,0,-2,0.23984319999999998,,,,0.0,0.0,none,initial gazebo spawn
+OFF-3,px4_boot_first_position,14.316,-0.029942724853754044,-0.0016096878098323941,-0.0010215342044830322,,,,,,none,PX4 initial EKF local position valid
+OFF-3,px4_arm,15.352,-0.01111,-0.00848,-0.01134,,,1.67449,0.00776703933297624,0.0,offboard,arming_state=2 (ARMED)
+OFF-3,takeoff_climb,19.232,0.21439,0.01297,-0.50963,,,1.65863,1.5485985674150677,0.0,"[nan, nan, nan]",altitude climbing through 0.5 m
+OFF-3,reference_hold_locked,15.352,0.0,0.0,-3.0,,,1.6733,0.0,0.0,"[0.0, 0.0, -3.0, 1.6733]","canonical reference locked: X=0.0, Y=0.0, Yaw=1.6733 rad"
+OFF-3,hover_readiness,25.692,-0.02358136884868145,-0.022001154720783234,-2.91367244720459,,,1.6729655265808105,0.04487634552689992,0.0,"canonical [0.0, 0.0, -3.0, 1.6733]","10 consecutive samples within contract; errors={'xy_err_m': 0.03225107387088694, 'z_err_m': 0.08632755279541016, 'yaw_err_rad': 0.0003344734191894627, 'lin_vel_mps': 0.04487634552689992, 'ang_vel_rps': 0.0}"
+OFF-3,sim_39_gate,39,-0.00882387025786281,-1.9946769984016344,2.97794082486542,0.0018654820923406962,-0.0002688857903246386,-0.01403051154136068,0.029716375112305467,0.003971306213557923,"canonical [0.0, 0.0, -3.0, 1.6733]",pre-enrollment evaluation gate checkpoint

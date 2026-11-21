@@ -1,0 +1,8 @@
+{
+  "recorded_at": "2026-11-18T17:57:21.438012+00:00",
+  "hashes": {
+    "/home/tung/.cache/ultralytics/yolo26n.pt": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+    "config/sim/gazebo_rendering.sh": "61d2bfbf5f4c352c1aa2189448d230d203b205f3027224476a6a5dd37bfb462b",
+    "config/sim/ros_gz_bridge.yaml": "11140992bf83704c9fb2471bd3f0eeb1e7c43cf27a9521fa10cb17e5a3ce959f"
+  }
+}

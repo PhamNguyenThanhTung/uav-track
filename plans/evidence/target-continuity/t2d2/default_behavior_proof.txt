@@ -1,0 +1,39 @@
+================================================================================
+T2D.2 Backward Compatibility & Default Behavior Proof
+================================================================================
+
+1. Parameter Defaults:
+   - hold_reference_x_m: NaN
+   - hold_reference_y_m: NaN
+   - hold_reference_yaw_rad: NaN
+   - When no canonical parameters are supplied (standard production invocation):
+     has_explicit_hold_reference() evaluates to FALSE.
+
+2. Behavior Under Default Configuration:
+   - Upon receipt of first valid telemetry:
+     hold_x_   = current_x_
+     hold_y_   = current_y_
+     hold_yaw_ = current_yaw_
+     position_locked_ = true
+   - Trajectory setpoint publication semantics:
+     msg.position[0] = static_cast<float>(hold_x_)
+     msg.position[1] = static_cast<float>(hold_y_)
+     msg.position[2] = static_cast<float>(-target_altitude_m_)
+     msg.yaw         = static_cast<float>(hold_yaw_)
+   - Behavior is 100% byte-identical and logic-identical to pre-T2D.2 production code.
+
+3. Automated Test Verification:
+   Test suite `test_altitude_control` executed via:
+   `colcon test --packages-select uav_control && colcon test-result --verbose`
+   Results:
+   - Total tests: 32 tests (27 legacy tests + 5 new T2D.2 tests)
+   - Failures: 0
+   - Errors: 0
+   - Skipped: 2
+   - Specific default compatibility test:
+     `AltitudeControlTest.DefaultBehaviorUnchangedTelemetryReferenceCaptured` (PASS)
+     `AltitudeControlTest.InvalidOrPartialCanonicalValuesFallbackToTelemetry` (PASS)
+   - Code quality & linters:
+     `ament_cpplint`: 0 problems
+     `ament_uncrustify`: 0 code style divergences
+================================================================================

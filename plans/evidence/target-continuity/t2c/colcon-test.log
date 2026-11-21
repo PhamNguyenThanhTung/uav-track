@@ -1,0 +1,5 @@
+Starting >>> uav_control
+[0.845s] WARNING:colcon.colcon_ros.prefix_path.ament:The path '/home/tung/workspace/job/robotic/software/ros_packages/install/opt/ros/jazzy' in the environment variable AMENT_PREFIX_PATH doesn't contain any 'local_setup.*' files.
+Finished <<< uav_control [6.60s]
+
+Summary: 1 package finished [7.37s]

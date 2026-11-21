@@ -1,0 +1,112 @@
+
+==================================== ERRORS ====================================
+_______ ERROR collecting src/uav_perception/test/test_botsort_adapter.py _______
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_botsort_adapter.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_botsort_adapter.py:4: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+________ ERROR collecting src/uav_perception/test/test_gmc_validity.py _________
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_gmc_validity.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_gmc_validity.py:5: in <module>
+    from test_botsort_adapter import _adapter, _boxes, _image, _measurement
+src/uav_perception/test/test_botsort_adapter.py:4: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+________ ERROR collecting src/uav_perception/test/test_gpu_inference.py ________
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_gpu_inference.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_gpu_inference.py:8: in <module>
+    import torch
+E   ModuleNotFoundError: No module named 'torch'
+______ ERROR collecting src/uav_perception/test/test_lazy_diagnostics.py _______
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_lazy_diagnostics.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_lazy_diagnostics.py:5: in <module>
+    from test_target_guard_pipeline import _node_harness, _image, _observation, _Publisher
+src/uav_perception/test/test_target_guard_pipeline.py:5: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+___ ERROR collecting src/uav_perception/test/test_perception_node_compat.py ____
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_perception_node_compat.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_perception_node_compat.py:4: in <module>
+    import uav_perception.perception_node as canonical
+src/uav_perception/uav_perception/perception_node.py:39: in <module>
+    from uav_perception.tracking import TrackingPipeline
+src/uav_perception/uav_perception/tracking.py:10: in <module>
+    import torch
+E   ModuleNotFoundError: No module named 'torch'
+______ ERROR collecting src/uav_perception/test/test_source_clock_ros.py _______
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_source_clock_ros.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_source_clock_ros.py:14: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+____ ERROR collecting src/uav_perception/test/test_target_guard_pipeline.py ____
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_target_guard_pipeline.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_target_guard_pipeline.py:5: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+______ ERROR collecting src/uav_perception/test/test_tracking_pipeline.py ______
+ImportError while importing test module '/home/tung/workspace/job/robotic/uavtrack/src/uav_perception/test/test_tracking_pipeline.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/uav_perception/test/test_tracking_pipeline.py:5: in <module>
+    from ultralytics.engine.results import Boxes
+E   ModuleNotFoundError: No module named 'ultralytics'
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+  Warning: Type google.protobuf.pyext._message.ScalarMapContainer uses PyType_Spec with a metaclass that has custom tp_new. This is deprecated and will no longer be allowed in Python 3.14.
+
+<frozen importlib._bootstrap>:488
+  Warning: Type google.protobuf.pyext._message.MessageMapContainer uses PyType_Spec with a metaclass that has custom tp_new. This is deprecated and will no longer be allowed in Python 3.14.
+
+../../../../../../usr/lib/python3/dist-packages/google/protobuf/internal/well_known_types.py:91
+  Warning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR src/uav_perception/test/test_botsort_adapter.py
+ERROR src/uav_perception/test/test_gmc_validity.py
+ERROR src/uav_perception/test/test_gpu_inference.py
+ERROR src/uav_perception/test/test_lazy_diagnostics.py
+ERROR src/uav_perception/test/test_perception_node_compat.py
+ERROR src/uav_perception/test/test_source_clock_ros.py
+ERROR src/uav_perception/test/test_target_guard_pipeline.py
+ERROR src/uav_perception/test/test_tracking_pipeline.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 8 errors during collection !!!!!!!!!!!!!!!!!!!!
+3 warnings, 8 errors in 0.99s

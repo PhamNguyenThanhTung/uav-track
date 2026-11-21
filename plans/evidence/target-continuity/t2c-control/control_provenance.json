@@ -1,0 +1,58 @@
+{
+  "label": "CONTROL",
+  "provisional": "OFF",
+  "command": [
+    "bash",
+    "simulation/run_tracking_3_people_test.sh"
+  ],
+  "settings": {
+    "MATCHED_PROVISIONAL": "OFF",
+    "TRACKING_PERCEPTION_MODULE": "matched_perception",
+    "TRACKING_GUARD_DEBUG": "true",
+    "TRACKING_LATERAL": "true",
+    "TRACKING_WORLD": "target_reacquisition_test",
+    "TRACKING_GIMBAL_TRACKING": "true",
+    "TRACKING_STOP_SIM_TIME": "236.0"
+  },
+  "start": "2026-11-18T17:56:52.403492+00:00",
+  "end": "2026-11-18T18:01:08.994145+00:00",
+  "exit_code": 0,
+  "run": "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T175652Z",
+  "cleanup": "landed=true\nland_command_exit=0\nland_request_epoch_us=1795024856442593\ntelemetry_checked_at_us=1795024865754124\ntelemetry_landed=true\narming_state=1\nlocal_z_m=0.009766116738319397\nland_timestamp_us=1795024865565823\nstatus_timestamp_us=1795024864993812\nposition_timestamp_us=1795024864917812\nobserver_exit=0\nexit_status=0\n",
+  "owned_processes_still_alive": [],
+  "provenance": {
+    "head": "c11deb18c843261c0e0606e8a1026e5aacd4a8b3",
+    "diff_sha256": "37547dafd3c08541efd445749002dbbfd23d99a63d4949252348e45c731d5447",
+    "files": {
+      "src/uav_perception/uav_perception/frame_freshness.py": "b6db771672987528b714141ae7ff64afa60cc7a2e236d7f7c788db5b49b9d3a2",
+      "src/uav_perception/uav_perception/target_output.py": "fd16c56d484b3571dc5a228c9559c541dbc2d751435ba269cfdb8b633d9dc919",
+      "src/uav_perception/uav_perception/__init__.py": "e641ee191f11aff4d6de470eccf5f3383e4baf62f8b34f1db644afcc3b40c93b",
+      "src/uav_perception/uav_perception/yolo_detector.py": "a1549c57af206f92a028fda9a8aab9948e072ff0a17f7f32bfa875c0124a093c",
+      "src/uav_perception/uav_perception/perception_node.py": "98da47bf8233ac925090b968753097fb0ab3f022b5f181c2d91363db7b5ff97c",
+      "src/uav_perception/uav_perception/clock_metrics.py": "c9c53d6c5276944d3783dff6da16489d660306013c61e438058e135ba56f5047",
+      "src/uav_perception/uav_perception/gpu_inference.py": "19818e9c379dd6703fa48a4fde3b6295a9c01f7863bed30bab0aba3ecf143374",
+      "src/uav_perception/uav_perception/image_utils.py": "0403f48403921e7274f6b4d2a38aaf09d60344fa5efaaf9aba6bcc7a850925b9",
+      "src/uav_perception/uav_perception/target_identity.py": "96971aea7eca9a528b3af9fca05ea8d6fd6615970997712abfce583c133f786c",
+      "src/uav_perception/uav_perception/botsort_adapter.py": "f3f7f3b6a08a36b6b0963ab021b07583a59a6d9132a10657e2c04bb3707e08de",
+      "src/uav_perception/uav_perception/gimbal_controller.py": "194c4d963a2f64ee0f567e5f3bc3225c1dbe46fef98831031f1c74704a58f039",
+      "src/uav_perception/uav_perception/telemetry_utils.py": "1ce73cbe6c67392f8533aa215c84d359df0bde8ad255fa672a15b72a2e1cbba0",
+      "src/uav_perception/uav_perception/detection_utils.py": "419cfa3f133ec53d86106669274e7ebabf5c157becc4b8d495ef208b5ecd51e1",
+      "src/uav_perception/uav_perception/tracking.py": "bb4ff93fa65fd00fdfdd35b4639ea0c27cb442ef91667b91df8e734bcaa142c2",
+      "src/uav_perception/config/botsort.yaml": "0938f0345795f058613f9aa692e59b7bd94b4a29cbbcce718cc88d54b1d73c43",
+      "src/uav_perception/config/fastdds_images.xml": "fa7b24049bc6a52082dc35d4ddbf10fe06f137df6b5384332efecef13653ff3f",
+      "simulation/worlds/target_reacquisition_test.sdf": "87853894cb3c9491729fb345b517ba8f07a24be3ab497b0c9339ee65017122cb",
+      "evaluation/observe_botsort_sim.py": "9d2f5450ce93006d7af3d8663761ef59ab994e4c83f73912f15722fcdb53227d",
+      "evaluation/matched_perception.py": "2b0fd7ed0d02bce83570a362df4ba91b3c45bd6915021535b7782f19a40bd32b",
+      "simulation/run_tracking_3_people_test.sh": "94416db8839151ad1ae6446ef00421bb95d6207c152e9181ef0fcf3583738a2a"
+    },
+    "models": {},
+    "build_files": {
+      "install/uav_control/lib/uav_control/altitude_control": "ad46bc58b01799176a9bd73adf3ace6b88c4b7c0c3136a74149b2644b74afc1a",
+      "install/uav_perception/lib/uav_perception/yolo_detector": "c5863d0bdd914b920d9d28c9c00cb1e8695a5c14d52a4bd44c3eb48d1f961428"
+    },
+    "seed": "unknown; no deterministic seed configured by the existing launcher",
+    "environment": {
+      "DISPLAY": ":1"
+    }
+  }
+}
