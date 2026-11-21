@@ -4,7 +4,7 @@ ROS 2 package for YOLO26 person detection, BoT-SORT tracking, target identity pr
 
 ## Runtime path
 
-`/custom_x500/camera/image_raw` → YOLO person detections → BoT-SORT → `TargetIdentityManager` → `GimbalController` → gimbal yaw/pitch commands. Only fresh, identity-validated detector measurements are published as `/yolo/detections` or used to update the gimbal. Ambiguous observations produce no target bbox. Ordinary LOST retains the enrolled identity and evaluates evidence for recovery; `/yolo/reset_target` explicitly permits selecting a new target.
+`/custom_x500/camera/image_raw` → `PerceptionNode` (ROS I/O & freshness) → `TrackingPipeline` (YOLO & BoT-SORT) → `TargetIdentityManager` (logical identity) → `GimbalController` (yaw/pitch servoing math) → gimbal yaw/pitch commands. Only fresh, identity-validated detector measurements are published as `/yolo/detections` or used to update the gimbal. Ambiguous observations produce no target bbox. Ordinary LOST retains the enrolled identity and evaluates evidence for recovery; `/yolo/reset_target` explicitly permits selecting a new target.
 
 The tracker uses the installed Ultralytics BoT-SORT implementation. Its upstream parameters are in [`config/botsort.yaml`](config/botsort.yaml): ORB global motion compensation, enabled ReID, `yolo26n-reid.onnx`, and upstream thresholds. The same current-frame affine GMC transform moves the target guard's short motion history into the camera's current image coordinates. ReID weights are downloaded to `~/.cache/uav_perception/`, outside the repository. Startup fails if the configured ONNX model, ReID encoder, or CUDAExecutionProvider is unavailable; it does not silently fall back to IoU-only tracking.
 
@@ -24,13 +24,14 @@ The transport profile in `config/fastdds_images.xml` increases Fast DDS capacity
 
 ## Modules
 
-- `perception_node.py`: ROS 2 image subscriber, YOLO inference, BoT-SORT integration, freshness checks, target manager, gimbal controller, HUD, and latency telemetry.
-- `yolo_detector.py`: Backward-compatible alias and CLI shim for `perception_node.py`.
+- `perception_node.py`: implements `PerceptionNode` (setting ROS runtime node name to `yolo_detector`), which owns ROS I/O, pipeline orchestration, freshness checks, HUD rendering, and telemetry publication. `setup.py` maps the installed `yolo_detector` executable directly to `perception_node:main`.
+- `yolo_detector.py`: backwards-compatible Python module and import shim (provides legacy `YOLODetectorNode` alias and re-exports `main` so `python3 -m uav_perception.yolo_detector` remains valid).
+- `tracking.py`: implements the ROS-independent `TrackingPipeline`, encapsulating YOLO person detection and BoT-SORT multi-object tracking (ORB GMC, pretrained ReID, and association).
 - `botsort_adapter.py`: validates runtime backends and maps only activated current-frame tracks to original detector bbox/confidence by detection index; records ReID/GMC timing and fallback counts.
 - `clock_metrics.py`: opt-in measurement of the existing ROS time-source callback, preserving native clock handling.
 - `frame_freshness.py`: rejects stale or non-monotonic camera frames and detects a stalled stream while respecting simulated-clock pauses.
-- `target_identity.py`: preserves one logical person across tracker-ID changes; maintains a protected appearance anchor, bounded references, short motion history, and optional HSV torso cue; states are `SEARCHING`, `TRACKING`, `UNCERTAIN`, `PREDICTING`, and `LOST`. Reacquisition needs strong identity evidence, clean stable crops, and three fresh confirmations. A clock rewind invalidates the session until reset.
-- `gimbal_controller.py`: EMA smoothing, deadband, rate limits, and joint limits for yaw/pitch.
+- `target_identity.py`: implements `TargetIdentityManager`, owning logical identity state and preserving one logical person across tracker-ID changes; maintains a protected appearance anchor, bounded references, short motion history, and optional HSV torso cue; states are `SEARCHING`, `TRACKING`, `UNCERTAIN`, `PREDICTING`, and `LOST`. Reacquisition needs strong identity evidence, clean stable crops, and three fresh confirmations. A clock rewind invalidates the session until reset.
+- `gimbal_controller.py`: implements `GimbalController`, computing visual servoing yaw/pitch math with EMA smoothing, deadband filtering, rate limits, and joint limits.
 - `image_utils.py`: ROS image decoding/encoding and generic torso HSV descriptor.
 
 ## Dependencies
@@ -83,3 +84,17 @@ PYTHONPATH="$PYTHONPATH:src/uav_perception:src/uav_control:evaluation" \
 ```
 
 The pretrained GPU ReID smoke test is opt-in and can be run with `RUN_BOTSORT_REID_RUNTIME=1`. Set `YOLO_AUTOINSTALL=false` during verification to prevent Ultralytics from changing dependencies when CUDA is unavailable.
+
+### Provisional camera continuation
+
+After a native appearance-only continuation rejection, a fresh, clean, same-ID
+measurement with valid motion and no competing identity or unresolved overlap
+can supply a provisional camera/gimbal bbox. Native detections and identity
+state continue to use the guard result. The provisional record expires with its
+source frame. It does not refresh identity references, motion history, timers,
+pending confirmation or recovery state.
+
+With guard debug enabled, `camera_target`, `camera_target_kind` and
+`provisional_eligible` identify trusted, provisional and absent camera outputs.
+The record carries its source stamp and raw ID. This output is camera-only.
+Watchdog and flight-control consumers continue to use native trusted state.

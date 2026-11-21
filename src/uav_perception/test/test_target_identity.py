@@ -789,3 +789,36 @@ def test_coherent_vertical_translation_under_limb_overlap_keeps_motion_history_c
     ], 10.1)
     assert state.status == TrackingStatus.TRACKING
     assert manager._history[-1] == (10.1, [100., 110., 200., 410.])
+
+
+def test_last_update_time_lifecycle_and_read_only():
+    """Cover initial None, source time 0, synthetic stale restore, next image timestamp, reset, property read-only."""
+    manager = TargetIdentityManager()
+    assert manager.last_update_time is None
+
+    # Real source update at 0.0
+    tracks = [MockTrack("1", [100, 150, 200, 350], conf=0.9)]
+    manager.update(tracks, current_time=0.0)
+    assert manager.last_update_time == 0.0
+    assert manager.last_update_time is not None
+
+    # Synthetic stale aging preserves source timestamp
+    manager.mark_stream_stale(10.0)
+    assert manager.last_update_time == 0.0
+
+    # Subsequent image timestamp
+    tracks2 = [MockTrack("1", [102, 152, 202, 352], conf=0.9)]
+    manager.update(tracks2, current_time=0.5)
+    assert manager.last_update_time == pytest.approx(0.5)
+
+    # Stale aging preserves updated timestamp
+    manager.mark_stream_stale(20.0)
+    assert manager.last_update_time == pytest.approx(0.5)
+
+    # Reset returns to None
+    manager.reset()
+    assert manager.last_update_time is None
+
+    # Assignment to public property is rejected
+    with pytest.raises(AttributeError):
+        manager.last_update_time = 1.0  # type: ignore

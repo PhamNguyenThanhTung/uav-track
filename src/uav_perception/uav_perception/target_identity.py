@@ -170,6 +170,11 @@ class TargetIdentityManager:
         return self._state.last_seen_time
 
     @property
+    def last_update_time(self) -> Optional[float]:
+        """Last source timestamp consumed by an image update in seconds, or None."""
+        return self._last_update_time
+
+    @property
     def appearance_reference_count(self) -> int:
         return len(self._references) + int(self._anchor_feature is not None)
 

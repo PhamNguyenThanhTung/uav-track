@@ -161,7 +161,7 @@ def _observation(feature):
     }
 
 
-def test_target_guard_is_the_only_authority_for_bbox_and_gimbal_commands():
+def test_provisional_gimbal_continuation_keeps_native_output_and_timer():
     node = _node_harness([
         [_observation([1.0, 0.0, 0.0])],
         [_observation([0.0, 1.0, 0.0])],
@@ -178,7 +178,8 @@ def test_target_guard_is_the_only_authority_for_bbox_and_gimbal_commands():
     assert node.target_manager.last_track_seen_time == 100.0
     assert node.target_manager.tracked_bbox is None
     assert len(node.detections_pub.messages[-1].detections) == 0
-    assert node.gimbal_controller.calls == 1
+    assert node.gimbal_controller.calls == 2
+    assert node.target_manager.accepted_observation_count == 1
 
 
 def test_raw_detector_output_is_published_before_tracker_update():
@@ -369,7 +370,7 @@ def test_expired_tracker_frame_advances_camera_geometry_without_learning():
     assert node.gimbal_controller.calls == 1
     assert node.target_manager.appearance_reference_count == references
     assert node.target_manager._history[-1] == (100., [51., 11., 119., 89.])
-    assert node.target_manager._last_update_time == 100.
+    assert node.target_manager.last_update_time == 100.
 
 
 def test_performance_receipt_reads_actual_rclpy_message_info_dictionary():
@@ -382,3 +383,65 @@ def test_performance_receipt_reads_actual_rclpy_message_info_dictionary():
     assert node._performance_receipt['rmw_published_wall_ns'] == info['source_timestamp']
     assert node._performance_receipt['receive_source_clock_ns'] == 100_050_000_000
     assert node.total_received == 1 and not node.is_processing
+
+
+class _WatchdogManagerFake:
+    """Fake TargetIdentityManager exposing only the public API used by PerceptionNode watchdog."""
+    def __init__(self, last_update_time):
+        self._lut = last_update_time
+        self.stale_calls = []
+        self.active_tracker_id = "test_tid"
+        self.id_switch_count = 0
+        self.lost_track_count = 0
+        self.last_debug = None
+
+    @property
+    def last_update_time(self):
+        return self._lut
+
+    def mark_stream_stale(self, source_time):
+        self.stale_calls.append(source_time)
+
+
+@pytest.mark.parametrize("last_update, expect_stale_call", [
+    (None, True),   # unset
+    (100.0, True),  # older (source_time 101.0 > 100.0)
+    (101.0, False), # equal (source_time 101.0 == 101.0)
+    (102.0, False), # newer (source_time 101.0 < 102.0)
+])
+def test_stream_watchdog_with_public_manager_fake(last_update, expect_stale_call):
+    node = _node_harness([])
+    fake_mgr = _WatchdogManagerFake(last_update)
+    assert not hasattr(fake_mgr, "_last_update_time")
+    node.target_manager = fake_mgr
+    node.get_clock = lambda: _Clock(101_000_000_000)  # source_time = 101.0
+    node.frame_freshness.accept(stamp_ns=100_000_000_000, receipt_monotonic=0.0)
+
+    PerceptionNode._check_camera_watchdog(node)
+
+    assert node._stream_stale is True
+    assert node.tracking_status == "STALE"
+    assert len(node.detections_pub.messages) == 1
+    assert node.detections_pub.messages[-1].detections == []
+    if expect_stale_call:
+        assert fake_mgr.stale_calls == [101.0]
+    else:
+        assert fake_mgr.stale_calls == []
+
+
+def test_provisional_is_not_carried_into_empty_frame_or_watchdog():
+    node = _node_harness([
+        [_observation([1., 0., 0.])],
+        [_observation([.7, .71414284, 0.])],
+        [],
+    ])
+    PerceptionNode.process_frame(node, _image(100.))
+    PerceptionNode.process_frame(node, _image(100.1))
+    assert node.gimbal_controller.calls == 2
+    assert node.target_manager.last_track_seen_time == 100.
+    PerceptionNode.process_frame(node, _image(100.2))
+    assert node.gimbal_controller.calls == 2
+    node.target_manager.mark_stream_stale(103.)
+    assert node.target_manager.tracking_status == TrackingStatus.LOST
+    assert node.target_manager.last_track_seen_time == 100.
+    assert node.target_manager.tracked_bbox is None
