@@ -16,6 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import rclpy
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -29,7 +30,7 @@ from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithP
 from ament_index_python.packages import get_package_share_directory
 
 from uav_perception.target_identity import TargetIdentityManager
-from uav_perception.target_output import camera_target, route_camera_output
+from uav_perception.target_output import camera_target, normalize_provisional_mode, route_camera_output
 from uav_perception.gimbal_controller import GimbalController
 from uav_perception.image_utils import image_to_bgr, bgr_to_ros_bytes
 from uav_perception.detection_utils import detector_only_message
@@ -71,7 +72,9 @@ class PerceptionNode(Node):
             self.declare_parameter('use_sim_time', False)
 
         # Gimbal Controller Parameters
-        self.declare_parameter('camera_provisional_mode', 'off')
+        # dynamic_typing: `-p camera_provisional_mode:=off|on` arrives as a YAML bool.
+        self.declare_parameter('camera_provisional_mode', 'off',
+                               ParameterDescriptor(dynamic_typing=True))
         self.declare_parameter('enable_gimbal_tracking', True)
         self.declare_parameter('k_yaw', 0.00045)
         self.declare_parameter('k_pitch', 0.00045)
@@ -107,8 +110,8 @@ class PerceptionNode(Node):
         self.max_image_age_sec = float(self.get_parameter('max_image_age_sec').value)
         self.camera_watchdog_sec = float(self.get_parameter('camera_watchdog_sec').value)
 
-        self.camera_provisional_mode = str(self.get_parameter('camera_provisional_mode').value).lower()
-        route_camera_output(None, self.camera_provisional_mode)
+        self.camera_provisional_mode = normalize_provisional_mode(
+            self.get_parameter('camera_provisional_mode').value)
         self.enable_gimbal_tracking = bool(self.get_parameter('enable_gimbal_tracking').value)
         self.k_yaw = float(self.get_parameter('k_yaw').value)
         self.k_pitch = float(self.get_parameter('k_pitch').value)

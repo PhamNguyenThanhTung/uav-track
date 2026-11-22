@@ -15,6 +15,20 @@ class TargetOutput:
 PROVISIONAL_MODES = ("off", "shadow", "on")
 
 
+def normalize_provisional_mode(value):
+    """Return a canonical mode string from a ROS parameter value.
+
+    ROS 2 parses ``-p camera_provisional_mode:=off`` and ``:=on`` as YAML 1.1
+    booleans, so ``False``/``True`` map to ``off``/``on``.
+    """
+    if type(value) is bool:
+        return "on" if value else "off"
+    mode = value.strip().lower() if isinstance(value, str) else value
+    if mode not in PROVISIONAL_MODES:
+        raise ValueError(f"camera_provisional_mode must be one of {PROVISIONAL_MODES}, got {value!r}")
+    return mode
+
+
 def route_camera_output(output, mode):
     """Return the output allowed to drive the gimbal for the given mode."""
     if mode not in PROVISIONAL_MODES:

@@ -2,7 +2,7 @@ import pickle
 import pytest
 
 from uav_perception.target_identity import TargetIdentityManager
-from uav_perception.target_output import TargetOutput, camera_target, route_camera_output
+from uav_perception.target_output import TargetOutput, camera_target, normalize_provisional_mode, route_camera_output
 
 
 def observation(feature=(1., 0.), **fields):
@@ -101,3 +101,18 @@ def test_route_camera_output_matrix(mode, kind):
 def test_route_camera_output_invalid_mode():
     with pytest.raises(ValueError, match="camera_provisional_mode must be one of"):
         route_camera_output(None, "invalid_mode")
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("off", "off"), ("SHADOW", "shadow"), (" On ", "on"),
+    # ROS 2 parses `-p camera_provisional_mode:=off|on` as YAML 1.1 booleans.
+    (False, "off"), (True, "on"),
+])
+def test_normalize_provisional_mode_accepts_cli_yaml_booleans(value, expected):
+    assert normalize_provisional_mode(value) == expected
+
+
+@pytest.mark.parametrize("value", ["bogus", "", 0, 1, None, 1.0])
+def test_normalize_provisional_mode_rejects_other_values(value):
+    with pytest.raises(ValueError, match="camera_provisional_mode must be one of"):
+        normalize_provisional_mode(value)
