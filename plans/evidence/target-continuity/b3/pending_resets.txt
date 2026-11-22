@@ -1,0 +1,48 @@
+===== tracking_3_people_20261118T014217Z
+180.268 pending_reacquisition_confirmation   pend=None/0->200/1 A=person_a 
+180.300 pending_reacquisition_confirmation   pend=200/1->200/2 A=person_a 
+180.336 reacquired_enrolled_identity         pend=200/2->None/0 A=person_a CLEARED: ambiguous_or_other
+180.600 pending_two_frame_confirmation       pend=None/0->200/1 A=person_a 
+180.636 accepted_continuation_or_reassociation pend=200/1->None/0 A=person_a CLEARED: ambiguous_or_other
+181.836 pending_two_frame_confirmation       pend=None/0->200/1 A=person_a 
+181.868 accepted_continuation_or_reassociation pend=200/1->None/0 A=person_a CLEARED: ambiguous_or_other
+181.968 pending_two_frame_confirmation       pend=None/0->200/1 A=person_a 
+182.000 no_candidate_passes_gates            pend=200/1->None/0 A=person_a CLEARED: ambiguous_or_other
+182.668 pending_reacquisition_confirmation   pend=None/0->200/1 A=person_a 
+182.700 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.736 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.768 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.800 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.836 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.868 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+182.936 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+183.036 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+183.136 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+183.236 reacquisition_gates                  pend=200/1->200/1 A=person_a held (count stays 1)
+183.336 reacquisition_gates                  pend=200/1->None/0 A=person_a CLEARED: aux<0.90(0.84)
+diagnostic mismatches vs trace: 0
+===== tracking_3_people_20261118T175652Z
+185.400 pending_reacquisition_confirmation   pend=None/0->201/1 A=person_a 
+185.436 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+185.536 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+185.600 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+185.636 reacquisition_gates                  pend=201/1->None/0 A=person_a CLEARED: aux<0.90(0.84)
+185.736 pending_reacquisition_confirmation   pend=None/0->201/1 A=person_a 
+185.768 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+185.868 reacquisition_gates                  pend=201/1->None/0 A=person_a CLEARED: aux<0.90(0.87)
+185.936 pending_reacquisition_confirmation   pend=None/0->201/1 A=person_a 
+185.968 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.000 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.036 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.100 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.236 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.300 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.336 reacquisition_gates                  pend=201/1->201/1 A=person_a held (count stays 1)
+186.400 reacquisition_gates                  pend=201/1->None/0 A=person_a CLEARED: aux<0.90(0.86)
+186.500 pending_reacquisition_confirmation   pend=None/0->201/1 A=person_a 
+186.536 pending_reacquisition_confirmation   pend=201/1->201/2 A=person_a 
+186.568 reacquisition_gates                  pend=201/2->201/2 A=person_a held (count stays 2)
+186.600 reacquisition_gates                  pend=201/2->None/0 A=person_a CLEARED: conf<0.60(0.29)
+diagnostic mismatches vs trace: 0
+===== tracking_3_people_20261118T174738Z
+diagnostic mismatches vs trace: 0

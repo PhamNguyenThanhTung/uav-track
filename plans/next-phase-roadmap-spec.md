@@ -61,6 +61,15 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
 - **Bước tiếp:** B3 (short return), sau đó A4.
   - B2 thống kê hoãn đến khi có một thay đổi ứng viên cần đo.
   - Nhiễu accepted giữa các run OFF là ±7%.
+- **B3 (2026-11-22):** đã xác định nguyên nhân. Chi tiết ở [b3/README.md](evidence/target-continuity/b3/README.md).
+  - Khi LOST, reacquisition cần 3 frame sạch liên tiếp. A quay lại giữa B và C nên box bị che 20–48% (146/201 frame); một dip aux/conf duy nhất là xoá hết pending.
+  - Baseline chỉ hồi short return ở 6/13 capture. Lỗi này không do provisional gây ra.
+  - Đã thử offline 3 rule trên 13 capture, tất cả 0 wrong.
+    - R1 (giữ pending qua dip): an toàn, nhưng lợi nhỏ.
+    - R2 (cho phép crop có torso sạch khi aux ≥ 0,95): cứu được T2C nhưng có một capture mất 485 accept.
+    - R2b: tệ hơn R2.
+  - Nguyên nhân sâu hơn: gallery FIFO 7 phần tử làm kết quả phụ thuộc đường đi. Vì vậy gate "không stage nào giảm" trên một trace đơn không đo được rule.
+  - **Chưa giao A6.** Bước kế: B3.1, thiết kế chính sách gallery, đánh giá trên bộ replay 13 capture với gate chốt trước. Bộ replay này thay B2 SITL N-run cho vòng lọc rule.
 
 ---
 
