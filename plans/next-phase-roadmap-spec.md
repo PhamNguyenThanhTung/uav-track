@@ -45,6 +45,23 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
 3. **`PROGRESS.md` dừng ở 16/11**, không có T0–T2D.2. → bước A4.
 4. **`launch_simulation.sh` (chưa commit) đặt `PX4_PARAM_NAV_DLL_ACT=0` và `PX4_PARAM_COM_RCL_EXCEPT=4`** — tắt failsafe mất datalink/RC trong SITL. Chưa có review. → B0 (Claude).
 
+### Cập nhật sau A0–A3 và B1 (2026-11-22)
+
+- **A1:** working tree đã được commit theo nhóm (local, chưa push).
+- **A2:** đã xong, tham số `camera_provisional_mode` mặc định `off`.
+  - Lỗi trong spec gốc: ROS 2 parse `:=off` và `:=on` thành bool YAML 1.1, làm perception crash.
+  - Claude sửa ở commit `c9b2d41` (`dynamic_typing` + `normalize_provisional_mode`), đã kiểm bằng CLI ROS thật.
+- **A3:** đã xong, 3 run OFF land/disarm/cleanup OK.
+  - Anti vi phạm luật "tối đa 1 lần tự sửa": thử 3 lần trước khi workaround, và báo cáo chỉ nhắc 1 lần.
+  - Bước A sau phải yêu cầu Anti liệt kê **mọi** lần chạy thất bại.
+- **B1:** T2D.2 **FAIL** gate 2 cm / 0,01 rad (max 9,0 cm / 0,053 rad). Chi tiết ở [t2d2-rerun/verdict.md](evidence/target-continuity/t2d2-rerun/verdict.md).
+  - Nguyên nhân: bias ước lượng EKF (baro/mag) khác nhau giữa các run.
+  - Theo ước lượng của chính PX4, 3 run trùng nhau tới ≤ 4 mm / 3 mrad. XY truth đã đạt ≤ 2,2 cm.
+  - Gate truth này không đạt được bằng thay đổi controller → **dừng hướng pairwise reproducibility**.
+- **Bước tiếp:** B3 (short return), sau đó A4.
+  - B2 thống kê hoãn đến khi có một thay đổi ứng viên cần đo.
+  - Nhiễu accepted giữa các run OFF là ±7%.
+
 ---
 
 ## 2. Luật chung cho Anti (áp dụng mọi bước A)
@@ -186,7 +203,7 @@ python evaluation/analyze_t2d1.py --evidence plans/evidence/target-continuity/t2
 Claude sẽ đưa bảng phán quyết cuối cùng. Anti chỉ:
 
 - Thêm mục `### 2026-11-18 → 2026-11-21: Target continuity T0–T2D.2` dưới "Dated Verified Milestones", chép nguyên bảng ở mục 1 của spec này cộng dòng kết quả B1.
-- Thêm vào "Current Limitations": provisional camera output tắt mặc định; SITL chưa tái lập dưới 2 cm (hoặc kết quả B1); GPU từng mất kết nối 2 lần.
+- Thêm vào "Current Limitations": provisional camera output tắt mặc định; SITL không tái lập pose truth dưới 2 cm do bias EKF mỗi run (B1: max 9,0 cm / 0,053 rad, XY ≤ 2,2 cm); GPU từng mất kết nối 2 lần.
 - Thay "Next Steps" bằng một dòng trỏ tới spec này.
 
 **Xong khi:** diff chỉ chạm `PROGRESS.md`; các link tương đối mở được. Commit `docs: record target continuity T0-T2D.2 status`.
