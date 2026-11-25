@@ -66,7 +66,7 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 - **Provisional Camera Output**: Disabled by default (`camera_provisional_mode:=off`); `on` is evaluation-only after the T2C runtime failure.
 - **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
 - **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
-- **SITL Failsafes**: `launch_simulation.sh` sets `PX4_PARAM_NAV_DLL_ACT=0` and `PX4_PARAM_COM_RCL_EXCEPT=4`, disabling datalink-loss and RC-loss failsafe actions in SITL; this is not yet reviewed (B0).
+- **SITL Failsafes**: `simulation/run_tracking_3_people_test.sh` (all tracking evaluation captures) and `launch_simulation.sh` boot PX4 from the shared build directory, where an untracked local `4001_gz_x500.post` in the PX4 tree sets `NAV_DLL_ACT=0` and `COM_RCL_EXCEPT=4`; `launch_simulation.sh` also exports the same values. Datalink-loss action is disabled and RC loss is ignored in Offboard; offboard-setpoint loss (1 s) still falls back to RTL, but this is not runtime-tested on the tracking path. Only `run_live_demo.py` and `verify_sitl.py` run stock failsafes (private PX4 runtime, GCS heartbeat, asserted values). Review: [B0](plans/evidence/b0-failsafe/README.md); proposed fix A7 is not implemented.
 - **Decoupled Flight Authority**: The UAV hovers at takeoff coordinates and commands gimbal pitch and yaw only. Autonomous horizontal chassis-following (`MotionArbiter`) is not yet enabled.
 
 ---
@@ -74,4 +74,4 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 ## Next Steps
 
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; B0 failsafe review). `MotionArbiter` remains blocked until continuity acceptance.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes, proposed). `MotionArbiter` remains blocked until continuity acceptance.

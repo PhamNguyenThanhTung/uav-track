@@ -81,6 +81,11 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Run `20261125T015148Z`: 0 wrong/unknown, 46 accept sau short return (control 0), accepted 1.295 (control 884), LOST 63,9 s (control 97,6 s). Replay khớp runtime.
   - Giới hạn: N = 1, một kịch bản. Đây chưa phải nghiệm thu sprint.
   - **Bước kế:** A4 (`PROGRESS.md`), sau đó B5 (T3/T4).
+- **B0 (2026-11-25): review failsafe xong.** Chi tiết ở [b0-failsafe/README.md](evidence/b0-failsafe/README.md).
+  - Override chỉ có trong SITL, nhưng nằm ở hai nơi: hai dòng export trong `launch_simulation.sh`, và một file untracked `4001_gz_x500.post` trong `../software/PX4-Autopilot`. File này áp cho mọi capture `tracking_3_people_*`, kể cả A6, và lưu bền vào `parameters.bson`.
+  - `NAV_DLL_ACT=0` cần để arm khi không có GCS; `COM_RCL_EXCEPT=4` thừa trong run headless. Failsafe mất offboard → RTL vẫn còn, nhưng chưa thử bằng fault injection.
+  - Không ảnh hưởng tới kết luận perception đã có, vì không failsafe nào kích hoạt.
+  - **Bước kế:** A7 (runner tracking chạy stock, gửi heartbeat GCS, assert tham số, kèm fault injection). Đã đề xuất, chưa giao, cần người dùng duyệt.
 
 ---
 
@@ -241,14 +246,14 @@ Anti chỉ chép nguyên văn các khối dưới đây vào `PROGRESS.md`. Khô
 - **Provisional Camera Output**: Disabled by default (`camera_provisional_mode:=off`); `on` is evaluation-only after the T2C runtime failure.
 - **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
 - **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
-- **SITL Failsafes**: `launch_simulation.sh` sets `PX4_PARAM_NAV_DLL_ACT=0` and `PX4_PARAM_COM_RCL_EXCEPT=4`, disabling datalink-loss and RC-loss failsafe actions in SITL; this is not yet reviewed (B0).
+- **SITL Failsafes**: `simulation/run_tracking_3_people_test.sh` (all tracking evaluation captures) and `launch_simulation.sh` boot PX4 from the shared build directory, where an untracked local `4001_gz_x500.post` in the PX4 tree sets `NAV_DLL_ACT=0` and `COM_RCL_EXCEPT=4`; `launch_simulation.sh` also exports the same values. Datalink-loss action is disabled and RC loss is ignored in Offboard; offboard-setpoint loss (1 s) still falls back to RTL, but this is not runtime-tested on the tracking path. Only `run_live_demo.py` and `verify_sitl.py` run stock failsafes (private PX4 runtime, GCS heartbeat, asserted values). Review: [B0](plans/evidence/b0-failsafe/README.md); proposed fix A7 is not implemented.
 ```
 
 **4c.** Thay toàn bộ nội dung dưới `## Next Steps` (danh sách 1–3) bằng khối sau. Mục 1 cũ (camera viewing check) được giữ lại, vì roadmap không có mục này.
 
 ```markdown
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; B0 failsafe review). `MotionArbiter` remains blocked until continuity acceptance.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes, proposed). `MotionArbiter` remains blocked until continuity acceptance.
 ```
 
 **Xong khi:**
