@@ -62,7 +62,7 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 
 ## Current Limitations
 
-- **Tracking Continuity**: Short-return reacquisition is confirmed in one SITL run only (N = 1, one scenario, HSV costume labels). Crossing/occlusion (T3) and re-entry (T4) are not yet measured with the larger gallery, which increases the false-match surface.
+- **Tracking Continuity**: Re-entry reacquisition is confirmed in SITL for 3 returns over 2 A6-code runs (1 short, 2 long). Offline B5 diagnosis of crossing/occlusion (T3) and re-entry (T4) on the two A6-code runs found no overlap-latch, reference-contamination or pending-reset bottleneck, so no new guard rule is proposed ([B5](plans/evidence/target-continuity/b5/README.md)). Remaining loss on separated A crops is mainly ReID appearance below 0.76. All evidence is one scene with costume colors that the HSV labels and the torso cue both rely on, so false-match safety with similar clothing is untested (T6 holdout).
 - **Provisional Camera Output**: Disabled by default (`camera_provisional_mode:=off`); `on` is evaluation-only after the T2C runtime failure.
 - **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
 - **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
@@ -74,4 +74,4 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 ## Next Steps
 
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry). `MotionArbiter` remains blocked until continuity acceptance.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B6 holdout with similar clothing and color-independent labels). `MotionArbiter` remains blocked until continuity acceptance.

@@ -1,0 +1,31 @@
+{
+ "run": "tracking_3_people_20261125T022152Z",
+ "failing_condition": {
+  "CDE/LOST": {
+   "appearance<0.76": 88,
+   "passes_candidate_gates:pending_reacquisition_confirmation": 36,
+   "passes_candidate_gates:reacquisition_gates": 16
+  },
+  "CDE/TRACKING/UNCERTAIN": {
+   "appearance<0.76": 123,
+   "motion": 118,
+   "passes_candidate_gates:pending_two_frame_confirmation": 33
+  },
+  "FG_after_return/LOST": {
+   "appearance<0.76": 12,
+   "passes_candidate_gates:pending_reacquisition_confirmation": 7,
+   "passes_candidate_gates:reacquisition_gates": 1
+  },
+  "FG_after_return/TRACKING/UNCERTAIN": {
+   "motion": 25,
+   "appearance<0.76": 17,
+   "passes_candidate_gates:pending_two_frame_confirmation": 6
+  }
+ },
+ "motion_reasons": {
+  "vertical_path": 97,
+  "height_ratio": 35,
+  "motion_residual": 9,
+  "opposite_displacement": 2
+ }
+}
