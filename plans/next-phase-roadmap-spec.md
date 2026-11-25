@@ -94,7 +94,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
 - **B5 (2026-11-25): chẩn đoán T3/T4 xong, không có rule mới.** Chi tiết ở [b5/README.md](evidence/target-continuity/b5/README.md).
   - Trên 2 run code A6: overlap latch giữ tối đa 0,63 s sau khi tách; 0 reference học từ B/C hoặc crop lẫn; accept sau candidate mạnh khi re-entry 0,06–0,53 s.
   - Phần mất còn lại trên frame A đã tách chủ yếu do appearance < 0,76. Tín hiệu tách được là torso cue màu áo, cùng nguồn với nhãn HSV, nên không chứng minh an toàn được trong cảnh này.
-  - **Bước kế đề xuất:** B6, thiết kế holdout T6 (trang phục giống nhau, nhãn độc lập màu). Chờ người dùng duyệt.
+  - **Bước kế:** B6, holdout T6 (trang phục giống nhau, nhãn độc lập màu). Plan cho agent thực hiện: [b6-holdout-plan.md](b6-holdout-plan.md), chưa triển khai.
 
 ---
 
