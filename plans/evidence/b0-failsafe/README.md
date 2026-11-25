@@ -49,6 +49,10 @@ Vì `.post` chạy sau cùng, nó ghi đè cả biến môi trường. `param se
 ### Runtime
 
 - **`parameters.bson`** (đọc bằng parser BSON 20 dòng, `python3 -I`): ghi lúc 2026-11-25 08:56 +07, tức trong run A6 `015148Z`. File chứa `NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`, `SYS_AUTOSTART=4001`. Các tham số còn lại trong bảng không được lưu, tức đang ở mặc định.
+- **ULog của run A6** (`build/px4_sitl_default/rootfs/log/2026-11-25/01_52_03.ulg`, đọc bằng [ulog_failsafe.py](ulog_failsafe.py)):
+  - Tham số ban đầu: `NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`, `COM_RC_IN_MODE=1`, `RTL_MIN_DIST=10`.
+  - `gcs_connection_lost` và `manual_control_signal_lost` bật suốt run.
+  - `offboard_control_signal_lost` chỉ bật lại lúc 227,0 s, cùng thời điểm runner chuyển `AUTO_LAND` khi cleanup.
 - **Stock không arm được khi thiếu GCS.** `evaluation/results/runs/live_demo_20261116T125106Z_5681/px4.log:40` ghi `Preflight Fail: No connection to the GCS`. Run đó chỉ arm (`:85`) sau khi `run_live_demo.py` gửi heartbeat GCS. Điều này khớp với source:
   - `rcAndDataLinkCheck.cpp`: `gcs_connection_required = NAV_DLL_ACT > 0`.
   - `Commander.cpp:708`: `gcs_connection_lost` khởi tạo bằng `true`.
@@ -102,8 +106,8 @@ Vì `.post` chạy sau cùng, nó ghi đè cả biến môi trường. `param se
    - Strip `PX4_PARAM_*`.
    - Gửi heartbeat GCS bằng helper Python nhỏ, dùng `pymavlink` đã có sẵn.
    - Ghi `NAV_DLL_ACT` / `COM_RCL_EXCEPT` thực tế vào `run_manifest.json`; fail nếu khác 2 / 0.
-2. **`launch_simulation.sh`:** bỏ hai dòng export. Khi đó launcher tương tác cần QGC đang chạy để arm. Đây là hành vi đổi và người dùng cần xác nhận. Nếu muốn giữ launcher tương tác chạy được mà không cần QGC, thì giữ nguyên và chỉ ghi chú.
-3. **Tài liệu:** cập nhật dòng SITL Failsafes trong `PROGRESS.md`, thêm một dòng vào `docs/system_contract.md`.
+2. **`launch_simulation.sh`: giữ nguyên trong A7.** Đính chính đề xuất ban đầu: launcher này boot PX4 từ build dir chung, nơi `.post` vẫn áp `0` / `4`, nên bỏ hai dòng export không thay đổi gì. Muốn launcher tương tác chạy stock thì cần dùng private runtime như runner. Đó là một bước riêng, và chỉ làm khi người dùng cần.
+3. **Tài liệu:** sau phán quyết, Claude cập nhật dòng SITL Failsafes trong `PROGRESS.md` và thêm một đoạn vào `docs/system_contract.md`.
 4. **Bằng chứng runtime:**
    - Một run `TRACKING_STOP_SIM_TIME` ngắn phải arm được với stock, có param dump trong manifest, và cleanup landed.
    - Một test fault injection: kill node control khi đang hover. PX4 log phải có failsafe offboard loss rồi RTL trong khoảng vài giây.

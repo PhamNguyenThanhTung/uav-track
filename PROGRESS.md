@@ -74,4 +74,4 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 ## Next Steps
 
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes, proposed). `MotionArbiter` remains blocked until continuity acceptance.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes). `MotionArbiter` remains blocked until continuity acceptance.

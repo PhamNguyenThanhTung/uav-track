@@ -85,7 +85,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Override chỉ có trong SITL, nhưng nằm ở hai nơi: hai dòng export trong `launch_simulation.sh`, và một file untracked `4001_gz_x500.post` trong `../software/PX4-Autopilot`. File này áp cho mọi capture `tracking_3_people_*`, kể cả A6, và lưu bền vào `parameters.bson`.
   - `NAV_DLL_ACT=0` cần để arm khi không có GCS; `COM_RCL_EXCEPT=4` thừa trong run headless. Failsafe mất offboard → RTL vẫn còn, nhưng chưa thử bằng fault injection.
   - Không ảnh hưởng tới kết luận perception đã có, vì không failsafe nào kích hoạt.
-  - **Bước kế:** A7 (runner tracking chạy stock, gửi heartbeat GCS, assert tham số, kèm fault injection). Đã đề xuất, chưa giao, cần người dùng duyệt.
+  - **Bước kế:** A7 (mục 3), người dùng đã duyệt 2026-11-25: runner tracking chạy stock, gửi heartbeat GCS, assert tham số, kèm fault injection. `launch_simulation.sh` giữ nguyên.
 
 ---
 
@@ -253,7 +253,7 @@ Anti chỉ chép nguyên văn các khối dưới đây vào `PROGRESS.md`. Khô
 
 ```markdown
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes, proposed). `MotionArbiter` remains blocked until continuity acceptance.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; A7 stock SITL failsafes). `MotionArbiter` remains blocked until continuity acceptance.
 ```
 
 **Xong khi:**
@@ -495,6 +495,114 @@ Thứ tự không đổi được:
 - Một run SITL chỉ xác nhận hướng đi. Không có nghĩa là nghiệm thu T2C, và không thay được T3/T4.
 
 **Xong khi:** 6e và 6f đạt, run SITL kết thúc (hoặc dừng đúng luật GPU), README có đủ số liệu thô. Sau đó dừng và chờ Claude chấm.
+
+### A7 — Runner tracking chạy failsafe PX4 stock
+
+Bối cảnh ở [b0-failsafe/README.md](evidence/b0-failsafe/README.md). Hiện mọi capture `tracking_3_people_*` boot PX4 từ build dir chung. Ở đó có file untracked `4001_gz_x500.post` set `NAV_DLL_ACT=0` / `COM_RCL_EXCEPT=4`, và runner không gửi heartbeat GCS.
+
+**Mục tiêu:** runner dùng đúng cơ chế đã kiểm của `simulation/run_live_demo.py` (dòng 226–233, 303–310, 374, 386–398):
+
+- private runtime;
+- loại `.post`;
+- strip `PX4_PARAM_*`;
+- heartbeat GCS;
+- assert tham số stock.
+
+A7 không thiết kế gì mới.
+
+**Ngoại lệ luật mục 2.** Chỉ được sửa `simulation/run_tracking_3_people_test.sh` và tạo `simulation/gcs_heartbeat.py`. Không được sửa:
+
+- `launch_simulation.sh`. Lý do ở review B0 mục "Đề xuất", ý 2.
+- `../software`: không xoá `.post`, không reset `parameters.bson`.
+- `altitude_control`, `scripted_lateral_flight.py`, các runner `evaluation/run_*.py`, và docs. Claude cập nhật docs sau phán quyết.
+
+**7a. Preflight**
+
+1. `git status --short` chỉ được có file untracked `pre_enrollment_pose.csv`.
+2. Chạy GPU check như A0.
+3. Chạy `colcon build --packages-select uav_perception uav_control`, sau đó `source install/setup.bash`.
+
+**7b. `simulation/gcs_heartbeat.py` (mới, khoảng 25 dòng)**
+
+- Script độc lập, dùng `pymavlink`. Gói này đã import được từ venv `yolo26` và từ `python3` hệ thống.
+- Kết nối `mavutil.mavlink_connection("udpout:127.0.0.1:18570", source_system=255, source_component=190)`. Gọi `heartbeat_send(MAV_TYPE_GCS, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE)` mỗi 0,8 s, giống `run_live_demo.py:303–310`.
+- Chạy tới khi nhận SIGTERM hoặc SIGINT, đóng kết nối, rồi exit 0. In ra một dòng lúc bắt đầu. Không có tham số bắt buộc.
+
+**7c. `simulation/run_tracking_3_people_test.sh`.** Các thay đổi theo thứ tự trong file.
+
+1. Ngay sau dòng `export PX4_GZ_WORLD=...`, strip mọi biến môi trường `PX4_PARAM_*` được thừa hưởng, ví dụ `while IFS= read -r n; do unset "$n"; done < <(compgen -e | grep '^PX4_PARAM_' || true)`. Kèm comment một dòng: "stock PX4 failsafes (B0/A7)".
+2. Trước dòng `start px4 ...`, tạo private runtime:
+   - `PX4_RUNTIME="${OUT}/px4_runtime"`;
+   - `cp -RL "${PX4_DIR}/build/px4_sitl_default/etc" "${PX4_RUNTIME}/etc"`, sau khi `mkdir -p`;
+   - xoá `${PX4_RUNTIME}/etc/init.d-posix/airframes/4001_gz_x500.post` trong **bản copy**;
+   - kiểm lại file đó không còn; nếu còn, `exit 10`.
+3. Đổi lệnh PX4 thành `start px4 bash -c "cd '${PX4_RUNTIME}' && exec '${PX4_BIN}' -d -w '${PX4_RUNTIME}'"`. Dòng ngay sau đó, thêm `start gcs_heartbeat python3 "${PROJECT_DIR}/simulation/gcs_heartbeat.py"`.
+4. Sau vòng chờ `/fmu/out/vehicle_local_position_v1`, và **trước** khi publish gimbal hay start `altitude_control`, kiểm hai điều kiện. Đặt `PX4_TOOLS="${PX4_DIR}/build/px4_sitl_default/bin"`.
+   - **GCS được nhận:** chờ tối đa 15 lần × 1 s, cho tới khi `(cd "${PX4_RUNTIME}" && timeout 4 "${PX4_TOOLS}/px4-listener" vehicle_status -n 1)` có dòng `gcs_connection_lost: False`. PX4 in bool dạng `True` / `False` (`platforms/common/uORB/uORB.cpp:353`). Anti phải xem output thật trước khi dựa vào định dạng này. Lưu output cuối vào `${OUT}/px4_failsafe_params.txt`.
+   - **Tham số stock:** `px4-param show NAV_DLL_ACT` và `px4-param show COM_RCL_EXCEPT`, chạy trong `${PX4_RUNTIME}`, append output vào cùng file. Mỗi tham số phải có một dòng chứa tên tham số và kết thúc bằng `: 2` (NAV_DLL_ACT) hoặc `: 0` (COM_RCL_EXCEPT), sau khi bỏ khoảng trắng cuối dòng. Logic giống `run_live_demo.py:386–398`.
+   - Nếu một trong hai điều kiện không đạt, in lý do ra stderr và `exit 10`.
+5. Trong heredoc `run_manifest.json`, thêm field `"px4_failsafes": "stock: private runtime without 4001_gz_x500.post, PX4_PARAM_* stripped, GCS heartbeat; see px4_failsafe_params.txt"`.
+6. Không đổi gì khác: cleanup, thứ tự kill, exit code cũ, các nhánh T2D và lateral.
+
+**7d. Kiểm và commit code**
+
+1. `bash -n simulation/run_tracking_3_people_test.sh` và `shellcheck -S warning simulation/run_tracking_3_people_test.sh`.
+2. `python3 -m py_compile simulation/gcs_heartbeat.py`.
+3. Chạy TEST-ALL. Số passed phải bằng số trước khi sửa, 0 fail. `evaluation/test_scenario_contract.py` đọc block `gazebo_args` của runner, nên không được đụng block này.
+4. `git diff --check`. Commit chỉ 2 file: `fix(sim): run tracking SITL with stock PX4 failsafes and a GCS heartbeat (A7)`.
+
+**7e. Run R3: full, đường đánh giá bình thường.** Cùng runner với A6. Chạy nền, khoảng 6–8 phút wall.
+
+```bash
+E=plans/evidence/b0-failsafe/a7
+python evaluation/run_matched_provisional.py --modes OFF --evidence $E/full
+RUN=<thư mục in ở dòng "OFF 0 <RUN>">
+python -I plans/evidence/target-continuity/b3_1/score_a6_sitl.py "$PWD" $RUN > $E/full/score.json
+python3 -P plans/evidence/b0-failsafe/ulog_failsafe.py "$(find $RUN/px4_runtime/log -name '*.ulg' | head -1)" --expect-offboard-loss > $E/full/ulog.json
+cp $RUN/px4_failsafe_params.txt $E/full/
+```
+
+Với R3, `--expect-offboard-loss` dùng để **chứng minh không có** offboard loss trong lúc bay. Kỳ vọng `offboard_loss_at: null`.
+
+**7f. Run R2: fault injection mất offboard.** Runner thường, `altitude_control`, world mặc định.
+
+1. Chạy nền `TRACKING_STOP_SIM_TIME=120 bash simulation/run_tracking_3_people_test.sh > $E/fault/runner.log 2>&1`. Lấy `RUN` từ dòng `Artifact directory:`.
+2. Chờ tới khi `$RUN/startup_resume.log` có `data: true`, rồi chờ thêm 10 s wall.
+3. Ghi `date -u +%FT%T.%NZ` vào `$E/fault/fault_injection.txt`, rồi chạy `kill -TERM -- -$(cat $RUN/altitude_control.pid)`. **Chỉ kill đúng một lần.** Không can thiệp gì thêm.
+4. Chờ runner tự kết thúc, rồi ghi exit code. Exit code khác 0 là chấp nhận được vì đây là chế độ lỗi chủ động, nhưng phải ghi lại.
+5. Chạy `ulog_failsafe.py "<ulg của RUN>" --expect-offboard-loss > $E/fault/ulog.json`. Copy `px4_failsafe_params.txt` và `cleanup_status.txt`. Ghi lại `grep -n -i "failsafe\|return\|offboard" $RUN/px4.log`.
+6. Sau run, kiểm không còn process nào: không còn pid nào trong `$RUN/*.pid` sống.
+
+**7g. Evidence.** Tạo `plans/evidence/b0-failsafe/a7/README.md`, chỉ chứa số liệu thô:
+
+- commit 7d;
+- TEST-ALL trước và sau;
+- lệnh, exit code và đường dẫn của R3 và R2;
+- `nvidia-smi` trước và sau;
+- nguyên văn hai file `px4_failsafe_params.txt`;
+- các khối `fault_injection_gate`, `params`, `failsafe_flags` của hai `ulog.json`;
+- `gate` và `runtime` của `full/score.json`.
+
+**Không ghi phán quyết.** Commit `evidence(a7): stock failsafe SITL runs`. Không commit file `.ulg`, vì nằm trong `evaluation/results/runs/` đã gitignore.
+
+**Gate, chốt trước khi chạy.** Claude chấm trong `a7/verdict.md`.
+
+| # | Điều kiện | Nếu trượt |
+|---|---|---|
+| P1 | Cả R3 và R2: `px4_failsafe_params.txt` có `gcs_connection_lost: False`, `NAV_DLL_ACT … : 2`, `COM_RCL_EXCEPT … : 0`. `params` trong ULog có `NAV_DLL_ACT=2`, `COM_RCL_EXCEPT=0` | Revert A7 |
+| P2 | R3: exit 0, cleanup `landed=true`, không còn process. `offboard_loss_at` là `null`. Trong `failsafe_flags.gcs_connection_lost`, giá trị cuối trước lần arm đầu là 0 và không bật lại trước khi disarm | Revert A7, điều tra |
+| P3 | R3: `score.json` S1, tức 0 wrong và 0 unknown. Các chỉ số perception khác chỉ để tham khảo, vì tham số failsafe không đi vào đường perception và N = 1 | Điều tra; không do A7 trừ khi có failsafe kích hoạt |
+| F1–F4 | R2, theo `fault_injection_gate`. (F1) phát hiện mất offboard khi đang OFFBOARD và armed. (F2) rời OFFBOARD trong ≤ 1,5 s. (F3) vào `AUTO_RTL` trong ≤ 8 s, gồm 5 s Hold của `COM_FAIL_ACT_T`. (F4) disarm trên mặt đất khi vẫn ở `AUTO_RTL`, tức trước lệnh Land của cleanup | Giữ A7, vì stock vẫn đúng hơn override. Ghi failsafe thực tế và mở bước B mới |
+
+Thứ tự không đổi được:
+
+- Anti không tự revert và không tự kết luận.
+- Nếu 7d fail hoặc R3 exit 10, dừng và báo. Không đổi điều kiện kiểm để cho qua.
+
+**Giao theo 2 delivery:**
+
+- **D1:** 7a → 7e. Dừng sau khi commit evidence tạm với phần README của R3.
+- **D2:** 7f → 7g. README hoàn chỉnh, rồi commit evidence lần cuối.
 
 ### A5+ — Bước thực thi do Claude giao sau
 
