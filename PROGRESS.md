@@ -14,6 +14,14 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 
 ## Dated Verified Milestones
 
+### 2026-11-18 → 2026-11-25: Target Continuity T0–A6
+- Baseline T0 (`tracking_3_people_20261118T014217Z`): 1,145 accepted target frames, 0 wrong/unknown. Provisional camera continuation (T2B.2/T2C) passed offline but **failed at runtime** (short return at 179.6 s: 0 accepts); it is disabled by default (`camera_provisional_mode:=off`).
+- T2D.2 reproducibility (B1): **FAIL** against the 2 cm / 0.01 rad pose gate (max 9.0 cm / 0.053 rad), caused by per-run EKF baro/mag bias; PX4's own estimates agree to ≤ 4 mm / 3 mrad. Pairwise-run reproducibility was dropped. See the [T2D.2 verdict](plans/evidence/target-continuity/t2d2-rerun/verdict.md).
+- Short-return root cause (B3): while `LOST`, reacquisition required three clean crops; person A returned between B and C (box 20–48% overlapped) and one auxiliary-cue dip cleared pending evidence. Baseline recovered the short return in 6/13 captures. See [B3](plans/evidence/target-continuity/b3/README.md).
+- Offline gallery/rule evaluation (B3.1) on 13 captures against a predeclared gate selected `FIFO31+R1+R2`: 12/13 short returns recovered, 0 wrong/unknown on 19 captures. See [B3.1](plans/evidence/target-continuity/b3_1/README.md).
+- Implemented (A6, commit `3f93914`): anchor plus 31 FIFO references, occlusion-tolerant `LOST` reacquisition (untruncated, unambiguous crop with torso-cue similarity ≥ 0.95), and weak frames of the pending track held without counting. Replay of 19 captures matched the offline variant exactly; test suite **322 passed, 38 subtests**; `uav_control` 32 tests, 0 failures, 2 skipped.
+- One SITL confirmation run (`tracking_3_people_20261125T015148Z`) against the matched OFF control: 46 short-return accepts (control 0), 1,295 vs 884 accepted, `LOST` 63.9 s vs 97.6 s, 0 wrong/unknown; replay matched runtime exactly. See the [A6 verdict](plans/evidence/target-continuity/a6/verdict.md). This is N = 1 in one scenario, not sprint acceptance.
+
 ### 2026-11-16: SITL Demo, Camera Benchmark & Cleanup
 - Verified the flight-parameter guard, camera-audit output protection, and perception cleanup; the full CUDA/ReID test suite reported **189 passed**.
 - A live SITL GUI run received 1,346 raw camera frames and 63 nonempty detection arrays, then confirmed touchdown and disarm. The viewer process exited cleanly; its rendered window was not inspected automatically.
@@ -54,7 +62,11 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 
 ## Current Limitations
 
-- **Tracking Continuity**: While zero wrong-target associations occur across test scenarios, tracking continuity under extreme yaw, prolonged occlusion, or crossing remains below full acceptance threshold.
+- **Tracking Continuity**: Short-return reacquisition is confirmed in one SITL run only (N = 1, one scenario, HSV costume labels). Crossing/occlusion (T3) and re-entry (T4) are not yet measured with the larger gallery, which increases the false-match surface.
+- **Provisional Camera Output**: Disabled by default (`camera_provisional_mode:=off`); `on` is evaluation-only after the T2C runtime failure.
+- **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
+- **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
+- **SITL Failsafes**: `launch_simulation.sh` sets `PX4_PARAM_NAV_DLL_ACT=0` and `PX4_PARAM_COM_RCL_EXCEPT=4`, disabling datalink-loss and RC-loss failsafe actions in SITL; this is not yet reviewed (B0).
 - **Decoupled Flight Authority**: The UAV hovers at takeoff coordinates and commands gimbal pitch and yaw only. Autonomous horizontal chassis-following (`MotionArbiter`) is not yet enabled.
 
 ---
@@ -62,5 +74,4 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 ## Next Steps
 
 1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
-2. **Tracking Robustness**: Improve target continuity through yaw, crossing, occlusion, and re-entry; this still has not met acceptance.
-3. **Chassis Following**: Consider `MotionArbiter` only after target continuity is reliable; horizontal body-following is not enabled.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; B0 failsafe review). `MotionArbiter` remains blocked until continuity acceptance.
