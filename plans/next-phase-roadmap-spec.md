@@ -70,6 +70,12 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
     - R2b: tệ hơn R2.
   - Nguyên nhân sâu hơn: gallery FIFO 7 phần tử làm kết quả phụ thuộc đường đi. Vì vậy gate "không stage nào giảm" trên một trace đơn không đo được rule.
   - **Chưa giao A6.** Bước kế: B3.1, thiết kế chính sách gallery, đánh giá trên bộ replay 13 capture với gate chốt trước. Bộ replay này thay B2 SITL N-run cho vòng lọc rule.
+- **B3.1 (2026-11-25): PASS offline.** Chi tiết ở [b3_1/README.md](evidence/target-continuity/b3_1/README.md). Gate chốt trước ở [b3_1/gate.md](evidence/target-continuity/b3_1/gate.md).
+  - Chỉ đổi gallery thì trượt G3. FIFO31 tăng accepted trên mọi capture, nhưng short return chỉ hồi 7/13 vì bị chặn bởi `clean_crop`. DIV7/DIV15 trượt G2.
+  - Gallery kết hợp rule: 6 biến thể PASS, tất cả 0 wrong/unknown trên 19 capture. Quy tắc chọn ra **`FIFO31+R1+R2`**: hồi 12/13, Σ accepted +7.783, median LOST −36,1 s, non-A max 0,669 < 0,76.
+  - FIFO31 gỡ được đuôi thảm hoạ của R2: `183501Z` 1.934 accept, baseline 1.244.
+  - Giới hạn: đánh giá in-sample, replay open-loop, chỉ một kịch bản.
+  - **Bước kế:** viết spec A6, gồm implement, fixture và một run SITL xác nhận. Chỉ giao Anti sau khi người dùng duyệt.
 
 ---
 
