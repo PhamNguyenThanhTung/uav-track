@@ -42,7 +42,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
 
 1. **Patch provisional đang chạy mặc định.** `perception_node.py` (khoảng dòng 411–418) đưa bbox provisional của `camera_target()` thẳng vào gimbal, không có tham số bật/tắt, dù T2C FAIL. `src/uav_perception/README.md` mô tả nó như tính năng đã có. → bước A2.
 2. **"Hover contract PASSED cả 3 run" của T2D.2 chỉ đúng với ngưỡng 5 cm** (`HOLD_TOLERANCE_XY_M=0.05` trong `evaluation/scenario_contract.py`). Sai lệch đo được 3,1/4,5/4,5 cm. Gate tái lập giữa các run là 2 cm (`plans/evidence/target-continuity/t2d/contract.md`) và chưa từng được đo ở T2D.2. 2/3 run có `contract_failure.json` ghi `readiness deadline missed`. → bước A3 + B1. Không sửa báo cáo cũ.
-3. **`PROGRESS.md` dừng ở 16/11**, không có T0–T2D.2. → bước A4.
+3. **`PROGRESS.md` dừng ở 16/11**, không có T0–T2D.2. → bước A4 (văn bản cập nhật tới A6).
 4. **`launch_simulation.sh` (chưa commit) đặt `PX4_PARAM_NAV_DLL_ACT=0` và `PX4_PARAM_COM_RCL_EXCEPT=4`** — tắt failsafe mất datalink/RC trong SITL. Chưa có review. → B0 (Claude).
 
 ### Cập nhật sau A0–A3 và B1 (2026-11-22)
@@ -218,15 +218,52 @@ python evaluation/analyze_t2d1.py --evidence plans/evidence/target-continuity/t2
 
 **Xong khi:** 3 run kết thúc với landed/disarm/cleanup OK (hoặc dừng đúng luật GPU), README có đủ bảng. Commit evidence nhẹ (bỏ file > 1 MB, ghi tên và kích thước trong README). Dừng, chờ B1.
 
-### A4 — Cập nhật `PROGRESS.md` (sau khi Claude xong B1)
+### A4 — Cập nhật `PROGRESS.md` (văn bản Claude chốt, cập nhật 2026-11-25 sau A6)
 
-Claude sẽ đưa bảng phán quyết cuối cùng. Anti chỉ:
+Anti chỉ chép nguyên văn các khối dưới đây vào `PROGRESS.md`. Không viết lại câu chữ, không thêm số liệu. Các khối viết bằng tiếng Anh cho khớp với phần còn lại của file.
 
-- Thêm mục `### 2026-11-18 → 2026-11-21: Target continuity T0–T2D.2` dưới "Dated Verified Milestones", chép nguyên bảng ở mục 1 của spec này cộng dòng kết quả B1.
-- Thêm vào "Current Limitations": provisional camera output tắt mặc định; SITL không tái lập pose truth dưới 2 cm do bias EKF mỗi run (B1: max 9,0 cm / 0,053 rad, XY ≤ 2,2 cm); GPU từng mất kết nối 2 lần.
-- Thay "Next Steps" bằng một dòng trỏ tới spec này.
+**4a.** Chèn khối sau ngay dưới dòng `## Dated Verified Milestones` và dòng trống sau nó, **trước** mục `### 2026-11-16: ...` (mốc mới nhất đặt lên đầu):
 
-**Xong khi:** diff chỉ chạm `PROGRESS.md`; các link tương đối mở được. Commit `docs: record target continuity T0-T2D.2 status`.
+```markdown
+### 2026-11-18 → 2026-11-25: Target Continuity T0–A6
+- Baseline T0 (`tracking_3_people_20261118T014217Z`): 1,145 accepted target frames, 0 wrong/unknown. Provisional camera continuation (T2B.2/T2C) passed offline but **failed at runtime** (short return at 179.6 s: 0 accepts); it is disabled by default (`camera_provisional_mode:=off`).
+- T2D.2 reproducibility (B1): **FAIL** against the 2 cm / 0.01 rad pose gate (max 9.0 cm / 0.053 rad), caused by per-run EKF baro/mag bias; PX4's own estimates agree to ≤ 4 mm / 3 mrad. Pairwise-run reproducibility was dropped. See the [T2D.2 verdict](plans/evidence/target-continuity/t2d2-rerun/verdict.md).
+- Short-return root cause (B3): while `LOST`, reacquisition required three clean crops; person A returned between B and C (box 20–48% overlapped) and one auxiliary-cue dip cleared pending evidence. Baseline recovered the short return in 6/13 captures. See [B3](plans/evidence/target-continuity/b3/README.md).
+- Offline gallery/rule evaluation (B3.1) on 13 captures against a predeclared gate selected `FIFO31+R1+R2`: 12/13 short returns recovered, 0 wrong/unknown on 19 captures. See [B3.1](plans/evidence/target-continuity/b3_1/README.md).
+- Implemented (A6, commit `3f93914`): anchor plus 31 FIFO references, occlusion-tolerant `LOST` reacquisition (untruncated, unambiguous crop with torso-cue similarity ≥ 0.95), and weak frames of the pending track held without counting. Replay of 19 captures matched the offline variant exactly; test suite **322 passed, 38 subtests**; `uav_control` 32 tests, 0 failures, 2 skipped.
+- One SITL confirmation run (`tracking_3_people_20261125T015148Z`) against the matched OFF control: 46 short-return accepts (control 0), 1,295 vs 884 accepted, `LOST` 63.9 s vs 97.6 s, 0 wrong/unknown; replay matched runtime exactly. See the [A6 verdict](plans/evidence/target-continuity/a6/verdict.md). This is N = 1 in one scenario, not sprint acceptance.
+```
+
+**4b.** Trong `## Current Limitations`, thay nguyên bullet bắt đầu bằng `- **Tracking Continuity**:` bằng khối sau. Giữ nguyên bullet `- **Decoupled Flight Authority**: ...` ở sau khối.
+
+```markdown
+- **Tracking Continuity**: Short-return reacquisition is confirmed in one SITL run only (N = 1, one scenario, HSV costume labels). Crossing/occlusion (T3) and re-entry (T4) are not yet measured with the larger gallery, which increases the false-match surface.
+- **Provisional Camera Output**: Disabled by default (`camera_provisional_mode:=off`); `on` is evaluation-only after the T2C runtime failure.
+- **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
+- **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
+- **SITL Failsafes**: `launch_simulation.sh` sets `PX4_PARAM_NAV_DLL_ACT=0` and `PX4_PARAM_COM_RCL_EXCEPT=4`, disabling datalink-loss and RC-loss failsafe actions in SITL; this is not yet reviewed (B0).
+```
+
+**4c.** Thay toàn bộ nội dung dưới `## Next Steps` (danh sách 1–3) bằng khối sau. Mục 1 cũ (camera viewing check) được giữ lại, vì roadmap không có mục này.
+
+```markdown
+1. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene. Record whether the raw stream or only the annotated stream appears delayed before changing the pipeline.
+2. **Roadmap**: Tracking continuity, SITL failsafe review, and chassis following are ordered in the [next-phase roadmap spec](plans/next-phase-roadmap-spec.md) (next: B5 crossing/occlusion and re-entry; B0 failsafe review). `MotionArbiter` remains blocked until continuity acceptance.
+```
+
+**Xong khi:**
+
+- `git diff --stat` chỉ chạm `PROGRESS.md`.
+- Cả 5 link tương đối trong khối 4a và 4c đều trỏ tới file tồn tại. Kiểm bằng:
+
+  ```bash
+  grep -o '](plans/[^)]*)' PROGRESS.md | tr -d '()]' | xargs -I{} test -f {}
+  ```
+
+  Exit code phải là 0.
+- `git diff --check` sạch.
+
+Commit `docs: record target continuity T0-A6 status`. Không cần chạy TEST-ALL, vì A4 chỉ sửa docs.
 
 ### A6 — Implement `FIFO31+R1+R2` vào guard, kiểm tương đương, chạy 1 run SITL xác nhận
 
