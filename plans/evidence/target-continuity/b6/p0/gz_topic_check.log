@@ -1,0 +1,81 @@
+=== gz topic -l ===
+/b6_spike/camera/camera_info
+/b6_spike/camera/image_raw
+/b6_spike/camera/segmentation/camera_info
+/b6_spike/camera/segmentation/colored_map
+/b6_spike/camera/segmentation/labels_map
+/clock
+/gazebo/resource_paths
+/sensors/marker
+/stats
+/world/b6_label_spike/clock
+/world/b6_label_spike/dynamic_pose/info
+/world/b6_label_spike/pose/info
+/world/b6_label_spike/scene/deletion
+/world/b6_label_spike/scene/info
+/world/b6_label_spike/state
+/world/b6_label_spike/stats
+/world/b6_label_spike/light_config
+/world/b6_label_spike/material_color
+=== gz topic -e -t /b6_spike/camera/image_raw -n 1 (header/metadata) ===
+header {
+  stamp {
+    sec: 12
+    nsec: 400000000
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::rgb_camera"
+  }
+  data {
+    key: "seq"
+    value: "372"
+  }
+}
+width: 1280
+height: 720
+step: 3840
+pixel_format_type: RGB_INT8
+
+=== gz topic -e -t /b6_spike/camera/segmentation/labels_map -n 1 (header/metadata) ===
+header {
+  stamp {
+    sec: 12
+    nsec: 636000000
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+=== gz topic -e -t /b6_spike/camera/segmentation/colored_map -n 1 (header/metadata) ===
+header {
+  stamp {
+    sec: 12
+    nsec: 800000000
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
+  }
+  data {
+    key: "frame_id"
+    value: "spike_camera_rig::camera_link::seg_camera"
