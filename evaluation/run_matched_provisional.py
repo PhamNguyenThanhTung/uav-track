@@ -17,8 +17,12 @@ def sha(path):
 
 
 def provenance():
+    world_name = os.environ.get("TRACKING_WORLD", "target_reacquisition_test")
+    model_name = os.environ.get("TRACKING_MODEL", "custom_x500_gimbal_down")
     relevant = [*ROOT.glob("src/uav_perception/uav_perception/*.py"),
-                *ROOT.glob("src/uav_perception/config/*"), ROOT/"simulation/worlds/target_reacquisition_test.sdf",
+                *ROOT.glob("src/uav_perception/config/*"),
+                ROOT / f"simulation/worlds/{world_name}.sdf",
+                ROOT / f"simulation/models/{model_name}/model.sdf",
                 ROOT/"evaluation/observe_botsort_sim.py", ROOT/"evaluation/matched_perception.py",
                 ROOT/"evaluation/provisional_modes.py",
                 ROOT/"simulation/run_tracking_3_people_test.sh"]
@@ -31,7 +35,8 @@ def provenance():
                 build_files={str(p.relative_to(ROOT)):sha(p) for p in (ROOT/"install").glob("*/lib/*/*") if p.is_file()},
                 seed=os.environ.get("TRACKING_GZ_SEED","unknown; no explicit simulator seed"),
                 environment={k:v for k,v in os.environ.items() if k in
-                             ("ROS_DOMAIN_ID","RMW_IMPLEMENTATION","DISPLAY","CUDA_VISIBLE_DEVICES","GZ_IP")})
+                             ("ROS_DOMAIN_ID","RMW_IMPLEMENTATION","DISPLAY","CUDA_VISIBLE_DEVICES","GZ_IP",
+                              "TRACKING_WORLD","TRACKING_MODEL","TRACKING_LABEL_SOURCE","TRACKING_DRY_RUN")})
 
 
 def main():
@@ -50,8 +55,9 @@ def main():
         env = os.environ.copy()
         env.update(MATCHED_PROVISIONAL=switch,TRACKING_PERCEPTION_MODULE="matched_perception",
                    TRACKING_GUARD_DEBUG="true",TRACKING_LATERAL="true",
-                   TRACKING_WORLD="target_reacquisition_test",TRACKING_GIMBAL_TRACKING="true",
-                   TRACKING_STOP_SIM_TIME="236.0",
+                   TRACKING_WORLD=env.get("TRACKING_WORLD","target_reacquisition_test"),
+                   TRACKING_GIMBAL_TRACKING="true",
+                   TRACKING_STOP_SIM_TIME=env.get("TRACKING_STOP_SIM_TIME","236.0"),
                    TRACKING_CAMERA_PROVISIONAL=("on" if switch == "ON" else "off"),
                    PYTHONPATH=str(ROOT/"evaluation")+os.pathsep+env.get("PYTHONPATH",""))
         command=["bash","simulation/run_tracking_3_people_test.sh"]

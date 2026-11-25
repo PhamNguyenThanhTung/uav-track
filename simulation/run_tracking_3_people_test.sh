@@ -7,6 +7,8 @@ SOFTWARE_DIR="$(cd "${PROJECT_DIR}/.." && pwd)/software"
 PX4_DIR="${SOFTWARE_DIR}/PX4-Autopilot"
 ROS2_WS="${SOFTWARE_DIR}/ros2_ws"
 WORLD_NAME="${TRACKING_WORLD:-tracking_3_people_reentry_test}"
+MODEL_NAME="${TRACKING_MODEL:-custom_x500_gimbal_down}"
+LABEL_SOURCE="${TRACKING_LABEL_SOURCE:-hsv}"
 STOP_SIM_TIME="${TRACKING_STOP_SIM_TIME:-236.0}"
 WORLD_FILE="${PROJECT_DIR}/simulation/worlds/${WORLD_NAME}.sdf"
 BRIDGE_CONFIG="${PROJECT_DIR}/config/sim/ros_gz_bridge.yaml"
@@ -15,6 +17,12 @@ MODEL_DIR="${PROJECT_DIR}/simulation/models"
 PX4_MODELS="${PX4_DIR}/Tools/simulation/gz/models"
 PX4_WORLDS="${PX4_DIR}/Tools/simulation/gz/worlds"
 PX4_PLUGINS="${PX4_DIR}/build/px4_sitl_default/src/modules/simulation/gz_plugins"
+
+case "${LABEL_SOURCE}" in
+    hsv|segmentation|both) ;;
+    *) echo "Unsupported TRACKING_LABEL_SOURCE: ${LABEL_SOURCE}" >&2; exit 2 ;;
+esac
+[[ -d "${MODEL_DIR}/${MODEL_NAME}" ]] || { echo "Missing model directory: ${MODEL_DIR}/${MODEL_NAME}" >&2; exit 2; }
 
 for required in /opt/ros/jazzy/setup.bash "${ROS2_WS}/install/setup.bash" "${PROJECT_DIR}/install/setup.bash"; do
     [[ -f "${required}" ]] || { echo "Missing ${required}" >&2; exit 2; }
@@ -209,11 +217,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 commit="$(git -C "${PROJECT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+actor_label_map_json="$("${SOFTWARE_DIR}/venvs/yolo26/bin/python" -c "import json, sys; sys.path.insert(0, '${PROJECT_DIR}/src/uav_perception'); sys.path.insert(0, '${PROJECT_DIR}/evaluation'); from observe_botsort_sim import ACTOR_LABEL_MAP; print(json.dumps({str(k): v for k, v in ACTOR_LABEL_MAP.items()}))")"
 cat >"${OUT}/run_manifest.json" <<EOF
 {
   "experiment": "Production YOLO26 + BoT-SORT + ORB GMC + ONNX ReID runtime test",
   "run_id": "${RUN_ID}", "project_commit": "${commit}",
-  "world": "${WORLD_FILE}", "bridge_config": "${OUT}/ros_gz_bridge.yaml",
+  "world": "${WORLD_FILE}", "tracking_model": "${MODEL_NAME}", "label_source": "${LABEL_SOURCE}",
+  "actor_label_map": ${actor_label_map_json},
+  "bridge_config": "${OUT}/ros_gz_bridge.yaml",
   "command": "./simulation/run_tracking_3_people_test.sh",
   "px4_failsafes": "stock: private runtime without 4001_gz_x500.post, PX4_PARAM_* stripped, GCS heartbeat; see px4_failsafe_params.txt",
   "stop_sim_time_s": ${STOP_SIM_TIME},
@@ -225,7 +236,64 @@ EOF
 echo "Artifact directory: ${OUT}"
 sed "s|/world/gimbal_test/clock|/world/${WORLD_NAME}/clock|" \
     "${BRIDGE_CONFIG}" >"${OUT}/ros_gz_bridge.yaml"
+if [[ "${LABEL_SOURCE}" != "hsv" ]]; then
+    cat >>"${OUT}/ros_gz_bridge.yaml" <<'EOF'
+
+# Opt-in B6 Segmentation Label Topic (Gazebo Harmonic -> ROS 2)
+- ros_topic_name: "/custom_x500/camera/segmentation/labels_map"
+  gz_topic_name: "/custom_x500/camera/segmentation/labels_map"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+EOF
+fi
 BRIDGE_CONFIG="${OUT}/ros_gz_bridge.yaml"
+
+if [[ "${MODEL_NAME}" != "custom_x500_gimbal_down" || "${LABEL_SOURCE}" != "hsv" ]]; then
+    "${SOFTWARE_DIR}/venvs/yolo26/bin/python" - "${WORLD_FILE}" "${OUT}/configured_world.sdf" "${MODEL_NAME}" "${LABEL_SOURCE}" "${PROJECT_DIR}" <<'PYWORLD'
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+world_in, world_out, model_name, label_source, project_dir = sys.argv[1:6]
+sys.path.insert(0, str(Path(project_dir) / "src/uav_perception"))
+sys.path.insert(0, str(Path(project_dir) / "evaluation"))
+from observe_botsort_sim import ACTOR_TO_LABEL
+
+tree = ET.parse(world_in)
+world_el = tree.getroot().find("world")
+for inc in world_el.findall("include"):
+    uri_el = inc.find("uri")
+    name_el = inc.find("name")
+    if uri_el is not None and (
+        uri_el.text == "model://custom_x500_gimbal_down"
+        or (name_el is not None and name_el.text == "custom_x500_gimbal_down")
+    ):
+        uri_el.text = f"model://{model_name}"
+
+if label_source != "hsv":
+    for actor_el in world_el.findall("actor"):
+        actor_name = actor_el.get("name", "")
+        if actor_name not in ACTOR_TO_LABEL:
+            continue
+        has_label = any(
+            p.get("name") == "gz::sim::systems::Label" or "label-system" in (p.get("filename") or "")
+            for p in actor_el.findall("plugin")
+        )
+        if not has_label:
+            plug = ET.SubElement(
+                actor_el,
+                "plugin",
+                filename="gz-sim-label-system",
+                name="gz::sim::systems::Label",
+            )
+            lbl = ET.SubElement(plug, "label")
+            lbl.text = str(ACTOR_TO_LABEL[actor_name])
+
+tree.write(world_out, encoding="unicode")
+PYWORLD
+    WORLD_FILE="${OUT}/configured_world.sdf"
+fi
 
 start agent MicroXRCEAgent udp4 -p 8888
 sleep 1
@@ -259,8 +327,10 @@ start bridge env FASTRTPS_DEFAULT_PROFILES_FILE="${FASTDDS_DEFAULT_PROFILES_FILE
     ros2 run ros_gz_bridge parameter_bridge --ros-args -p "config_file:=${BRIDGE_CONFIG}"
 ready=false
 for _ in $(seq 1 30); do
-    if ros2 topic list 2>/dev/null | grep -q '^/clock$' \
-       && ros2 topic list 2>/dev/null | grep -q '^/custom_x500/camera/image_raw$'; then
+    topics_now="$(ros2 topic list 2>/dev/null || true)"
+    if grep -q '^/clock$' <<<"${topics_now}" \
+       && grep -q '^/custom_x500/camera/image_raw$' <<<"${topics_now}" \
+       && { [[ "${LABEL_SOURCE}" == "hsv" ]] || grep -q '^/custom_x500/camera/segmentation/labels_map$' <<<"${topics_now}"; }; then
         ready=true; break
     fi
     sleep 1
@@ -389,6 +459,7 @@ gz service -s "/world/${WORLD_NAME}/control" --reqtype gz.msgs.WorldControl \
 grep -q 'data: true' "${OUT}/startup_pause.log" \
     || { echo "Could not pause scenario during perception startup." >&2; exit 8; }
 observer_args=(--output-dir "${OUT}" --world "${WORLD_NAME}" --stop-sim-time "${STOP_SIM_TIME}")
+[[ "${LABEL_SOURCE}" != "hsv" ]] && observer_args+=(--label-source "${LABEL_SOURCE}")
 [[ "${TRACKING_GUARD_DEBUG:-false}" == true ]] && observer_args+=(--guard-debug)
 [[ "${TRACKING_LATERAL:-false}" == true ]] && observer_args+=(--lateral-motion)
 start observer "${OBSERVER}" "${TRACKING_OBSERVER_SCRIPT:-${PROJECT_DIR}/evaluation/observe_botsort_sim.py}" "${observer_args[@]}"
@@ -424,10 +495,12 @@ if [[ ${OBSERVER_STATUS} -ne 0 ]]; then
     exit 9
 fi
 if ! python3 -c '
-import json, sys
+import json, os, sys
 with open(sys.argv[1], encoding="utf-8") as report_file:
     report = json.load(report_file)
 frames = int(report.get("frames_observed", 0))
+if os.environ.get("TRACKING_DRY_RUN", "false") == "true":
+    sys.exit(0 if frames > 0 else 1)
 selected_actor = report.get("initial_selected_actor_by_costume")
 selected_frames = sum(int(value) for value in report.get("selected_actor_observation_counts", {}).values())
 sys.exit(0 if frames > 0 and selected_actor and selected_frames > 0 else 1)
