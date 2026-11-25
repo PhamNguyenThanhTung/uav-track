@@ -75,7 +75,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Gallery kết hợp rule: 6 biến thể PASS, tất cả 0 wrong/unknown trên 19 capture. Quy tắc chọn ra **`FIFO31+R1+R2`**: hồi 12/13, Σ accepted +7.783, median LOST −36,1 s, non-A max 0,669 < 0,76.
   - FIFO31 gỡ được đuôi thảm hoạ của R2: `183501Z` 1.934 accept, baseline 1.244.
   - Giới hạn: đánh giá in-sample, replay open-loop, chỉ một kịch bản.
-  - **Bước kế:** viết spec A6, gồm implement, fixture và một run SITL xác nhận. Chỉ giao Anti sau khi người dùng duyệt.
+  - **Bước kế:** spec A6 đã viết (mục 3), gồm implement, test, kiểm tương đương 19 capture, một run SITL với gate S0–S4 chốt trước. Chỉ giao Anti sau khi người dùng duyệt. Sau A6, Claude chấm `a6/verdict.md`.
 
 ---
 
@@ -222,6 +222,232 @@ Claude sẽ đưa bảng phán quyết cuối cùng. Anti chỉ:
 - Thay "Next Steps" bằng một dòng trỏ tới spec này.
 
 **Xong khi:** diff chỉ chạm `PROGRESS.md`; các link tương đối mở được. Commit `docs: record target continuity T0-T2D.2 status`.
+
+### A6 — Implement `FIFO31+R1+R2` vào guard, kiểm tương đương, chạy 1 run SITL xác nhận
+
+Mục tiêu: đưa biến thể đã PASS gate offline ở B3.1 ([b3_1/README.md](evidence/target-continuity/b3_1/README.md)) vào production, **đúng từng ký tự logic đã replay**. A6 không thiết kế gì mới.
+
+**Ngoại lệ luật mục 2.** A6 là bước duy nhất được sửa logic trong `target_identity.py`, và chỉ được sửa đúng các khối dưới đây. Không đổi ngưỡng nào khác. Không sửa `perception_node.py`, `tracking.py`, `botsort_adapter.py` hay `gimbal_controller.py`.
+
+Claude đã thử trước toàn bộ diff này trên một bản export của HEAD `d533a95`:
+
+- Replay 19/19 capture khớp tuyệt đối với `FIFO31+R1+R2` ([b3_1/a6_pretrial_equivalence.jsonl](evidence/target-continuity/b3_1/a6_pretrial_equivalence.jsonl)).
+- pytest chỉ có 1 lỗi môi trường: entry point chưa được `colcon install` trong bản export.
+- Đúng 1 test cũ đổi kết quả. Test đó được thay ở 6c.
+
+**6a. Trước khi sửa**
+
+1. Chạy A0: GPU và TEST-ALL. **Phải `colcon build` trước**, vì `install/` hiện đang cũ hơn commit `c9b2d41` và pytest sẽ lỗi import `normalize_provisional_mode`.
+2. Ghi số passed làm mốc `N0`.
+
+**6b. `src/uav_perception/uav_perception/target_identity.py`.** Có 6 chỗ sửa. Mỗi khối "cũ" xuất hiện đúng 1 lần trong file.
+
+1. Trong `__init__`: `max_appearance_references: int = 8,` → `max_appearance_references: int = 32,`. Giá trị 32 gồm 31 reference cộng anchor.
+   - Đổi **default của class**, không truyền tham số từ node. Snapshot replay (`load_manager`) dựng manager bằng default, nên đổi default thì replay của capture mới vẫn khớp runtime.
+2. Thêm tham số ngay sau `reacquisition_min_auxiliary_similarity: float = 0.90,`:
+
+   ```python
+           reacquisition_occluded_min_auxiliary_similarity: float = 0.95,
+   ```
+
+   Thêm dòng gán ngay sau dòng gán `self.reacquisition_min_auxiliary_similarity = ...`:
+
+   ```python
+           self.reacquisition_occluded_min_auxiliary_similarity = float(reacquisition_occluded_min_auxiliary_similarity)
+   ```
+
+3. **R2.** Trong `_evaluate_reacquisition`, thay dòng đầu của list `eligible`:
+
+   ```python
+   # cũ
+           eligible = [c for c in candidates if c.clean_crop and not c.ambiguous_crop
+   # mới
+           eligible = [c for c in candidates if (c.clean_crop or self._occluded_reacquisition_crop(c))
+                     and not c.ambiguous_crop
+   ```
+
+   Các dòng còn lại của list giữ nguyên.
+4. Đổi lời gọi `self._hold_reacquisition_evidence(candidates, now, minimum)` thành `self._hold_reacquisition_evidence(candidates, now)`.
+5. Thêm method ngay trước `def _hold_reacquisition_evidence`, rồi đổi chữ ký của hàm đó (bỏ `minimum_appearance`):
+
+   ```python
+       def _occluded_reacquisition_crop(self, candidate: _Candidate) -> bool:
+           """Allow a partly overlapped, untruncated crop while LOST on a strong torso cue."""
+           return (not candidate.truncated_crop and self._auxiliary_anchor is not None
+                   and candidate.auxiliary_similarity >= self.reacquisition_occluded_min_auxiliary_similarity)
+
+       def _hold_reacquisition_evidence(self, candidates: Sequence[_Candidate], now: float) -> bool:
+   ```
+
+6. **R1.** Trong `_hold_reacquisition_evidence`, thay docstring và khối kiểm candidate:
+
+   ```python
+   # docstring mới
+           """Retain pending positives across uncounted frames of the same fresh track for a bounded time.
+
+           Low-confidence, weak-cue, or overlapped frames of the pending track never count as positive
+           evidence, teach references, or emit a target bbox. Competing matches reset above.
+           """
+   # cũ (7 dòng)
+           if candidate is None or candidate.feature is None or candidate.confidence < self.reacquisition_min_confidence:
+               return False
+           if self._auxiliary_anchor is not None:
+               if candidate.auxiliary_similarity < self.reacquisition_min_auxiliary_similarity:
+                   return False
+           elif candidate.appearance < minimum_appearance:
+               return False
+   # mới
+           if candidate is None or candidate.feature is None:
+               return False
+   ```
+
+   Giữ nguyên phần còn lại của hàm (kiểm timeout, `dt`, `step`).
+
+**6c. Test.** Đây là code đã chạy thử, chép nguyên văn.
+
+`src/uav_perception/test/test_target_reacquisition.py`:
+
+- **Xoá** `test_counterevidence_resets_positive_sequence_and_bad_frames_never_count`. Test này khẳng định hành vi cũ, tức một dip aux xoá pending, và R1 cố ý bỏ hành vi đó.
+- Thêm vào cùng vị trí:
+
+```python
+def test_aux_or_confidence_dip_holds_pending_without_counting():
+    manager = lost()
+    strong = observation(tid='new')
+    manager.update([strong],12.1)
+    for now in (12.2,12.3):
+        assert manager.update([observation(tid='new',feature=(.65,.76))],now).bbox is None
+    assert manager.update([observation(tid='new',aux=(0.,1.))],12.4).bbox is None
+    assert manager.update([observation(tid='new',confidence=.29)],12.5).bbox is None
+    assert manager.update([strong],12.6).bbox is None
+    assert manager.update([strong],12.7).is_active
+
+
+TARGET_BOX = [100, 100, 200, 300]
+OCCLUDER = [100, 240, 200, 440]  # covers 30% of the target box, none of its torso
+
+
+def occluded_recovery(manager, aux, bbox=TARGET_BOX, occluder=OCCLUDER, image_size=None):
+    for now in (12.1, 12.2, 12.3):
+        state = manager.update([observation(tid='new', aux=aux, bbox=list(bbox))], now,
+                               detection_bboxes=[list(bbox), list(occluder)], image_size=image_size)
+    return state
+
+
+def test_lost_recovery_accepts_overlapped_untruncated_crop_with_strong_torso_cue():
+    state = occluded_recovery(lost(), (1., 0.))
+    assert state.is_active and state.tracker_id == 'new'
+
+
+def test_overlapped_crop_with_ordinary_torso_cue_cannot_recover():
+    state = occluded_recovery(lost(), (.93, .3676))  # cosine 0.93: above 0.90, below 0.95
+    assert state.status == TrackingStatus.LOST and state.bbox is None
+
+
+def test_overlapped_truncated_crop_cannot_recover_even_with_strong_torso_cue():
+    manager = TargetIdentityManager(default_target_id='physical-target')
+    manager.update([observation()], 10., image_size=(1280, 720))
+    manager.update([], 12., image_size=(1280, 720))
+    state = occluded_recovery(manager, (1., 0.), bbox=[0, 100, 100, 300], occluder=[0, 240, 100, 440],
+                              image_size=(1280, 720))
+    assert state.status == TrackingStatus.LOST and state.bbox is None
+
+
+def test_overlapped_crop_without_enrolled_torso_cue_cannot_recover():
+    manager = TargetIdentityManager(default_target_id='physical-target')
+    manager.update([observation(aux=None)], 10.)
+    manager.update([], 12.)
+    state = occluded_recovery(manager, None)
+    assert state.status == TrackingStatus.LOST and state.bbox is None
+```
+
+`src/uav_perception/test/test_target_identity.py`: thêm vào cuối file.
+
+```python
+def test_default_reference_budget_is_thirty_one_references_plus_anchor():
+    manager = TargetIdentityManager()
+    assert manager.max_appearance_references == 32
+    manager.update([MockTrack("target", [100, 100, 200, 300], feature=[1, 0], auxiliary=[1, 0])], 10.0)
+    for i in range(1, 60):
+        manager.update([MockTrack("target", [100, 100, 200, 300], feature=[0.98, 0.199], auxiliary=[1, 0])], 10.0 + i*.1)
+    assert manager.appearance_reference_count == 32
+```
+
+Kỳ vọng:
+
+- Trên code cũ, đúng 3 test mới fail: `aux_or_confidence_dip`, `overlapped_untruncated`, `thirty_one`. Anti không bắt buộc kiểm lại điều này.
+- Trên code mới, cả 6 test pass.
+- Không sửa test nào khác. Có test khác fail → dừng, báo.
+
+**6d. Docs (current source of truth)**
+
+- `docs/system_contract.md`: thay bullet bắt đầu bằng `- Ordinary \`LOST\` preserves bounded identity references` bằng:
+
+  > - Ordinary `LOST` preserves bounded identity references (enrollment anchor plus up to 31 FIFO references) and can recover the same logical target after three fresh stable identity confirmations, including a new tracker ID. While `LOST`, a confirmation frame needs a clean crop, or an untruncated, unambiguous crop whose torso-cue similarity is at least 0.95; low-confidence or weak-cue frames of the pending track are held without counting. Appearance ambiguity produces no bbox. Clock rewind/invalid source time invalidates the session and requires reset.
+
+- `src/uav_perception/README.md`, bullet `target_identity.py`: thay câu `Reacquisition needs strong identity evidence, clean stable crops, and three fresh confirmations.` bằng:
+
+  > Reacquisition needs strong identity evidence and three fresh stable confirmations on clean crops (or, while `LOST`, an untruncated unambiguous crop with torso-cue similarity ≥ 0.95); weak frames of the pending track are held, never counted. The gallery keeps the anchor plus up to 31 references.
+
+**6e. Kiểm và commit code**
+
+1. `colcon build --packages-select uav_perception uav_control` và `source install/setup.bash`.
+2. Chạy TEST-ALL. Kỳ vọng pytest passed = `N0 + 5` (thêm 6 test, xoá 1), 0 fail. `uav_control` không đổi.
+3. `git diff --check`.
+4. Commit chỉ 5 file trên: `feat(perception): 31-reference gallery and occlusion-tolerant LOST reacquisition (B3.1 FIFO31+R1+R2)`.
+
+**6f. Kiểm tương đương offline (bắt buộc trước SITL).** Danh sách 19 capture nằm ở [b3_1/captures.txt](evidence/target-continuity/b3_1/captures.txt).
+
+```bash
+mkdir -p plans/evidence/target-continuity/a6
+xargs -P 7 -I{} python -I plans/evidence/target-continuity/b3_1/check_a6_equivalence.py "$PWD" {} \
+  < plans/evidence/target-continuity/b3_1/captures.txt > plans/evidence/target-continuity/a6/equivalence.jsonl
+grep -c '"match": true' plans/evidence/target-continuity/a6/equivalence.jsonl
+```
+
+- Lệnh chạy khoảng 3 phút.
+- **Phải đúng 19.** Nếu khác 19 → dừng, không chạy SITL, nộp file jsonl. Diff đang khác với bản Claude đã thử.
+
+**6g. Run SITL xác nhận (1 run, cùng runner với T2C-control OFF `175652Z`)**
+
+1. Preflight GPU như A0. Không được có thay đổi tracked chưa commit: runner ghi provenance và assert source không đổi giữa lúc bắt đầu và kết thúc.
+2. Chạy nền, khoảng 4–5 phút sim:
+
+   ```bash
+   python evaluation/run_matched_provisional.py --modes OFF --evidence plans/evidence/target-continuity/a6/sitl
+   ```
+
+3. Chấm điểm. `<RUN>` là thư mục in ở dòng `OFF 0 <RUN>` của runner:
+
+   ```bash
+   python -I plans/evidence/target-continuity/b3_1/score_a6_sitl.py "$PWD" <RUN> > plans/evidence/target-continuity/a6/sitl/score.json
+   ```
+
+4. Tạo `plans/evidence/target-continuity/a6/README.md` gồm:
+   - hash commit 6e, `N0`, kết quả TEST-ALL;
+   - số dòng match của 6f;
+   - lệnh và exit code SITL, đường dẫn run, `nvidia-smi` trước và sau;
+   - `cleanup_status.txt`, có dòng `FATAL` trong `perception.log` không;
+   - nguyên văn `score.json`.
+
+   **Không ghi phán quyết.** Commit evidence nhẹ: `evidence(a6): equivalence check and SITL confirmation run`.
+
+**Gate SITL, chốt trước khi chạy.** Claude chấm trong `a6/verdict.md`. `score_a6_sitl.py` tính sẵn các gate, nhưng kết quả script chưa phải phán quyết.
+
+| # | Điều kiện | Nếu trượt |
+|---|---|---|
+| S0 | Run hợp lệ, gồm 4 điều kiện: (1) SHA `target_identity_snapshot.py` của run = SHA `target_identity.py` đã commit, (2) `reference_count` runtime đạt 32, (3) có return trong F, (4) cleanup OK. Điều kiện (4) lấy từ README vì script không kiểm | Run vô hiệu, không chấm S1–S4 |
+| S1 | 0 wrong, 0 unknown (runtime) | **Revert A6** |
+| S2 | ≥ 1 accept A sau short return | FAIL, không mở rộng |
+| S3 | Accepted A > 884 × 1,07 (control OFF cộng nhiễu ±7%) và LOST < 97,6 s | FAIL, không mở rộng |
+| S4 | Replay capture mới bằng chính snapshot của nó cho đúng số runtime (accepted, wrong, unknown, short return) | Không tin replay; điều tra trước khi dùng bộ 13 capture tiếp |
+
+Thứ tự không đổi được:
+
+- Dù kết quả S thế nào, Anti **không tự revert**. Claude ra phán quyết, rồi người dùng duyệt revert hay giữ.
+- Một run SITL chỉ xác nhận hướng đi. Không có nghĩa là nghiệm thu T2C, và không thay được T3/T4.
+
+**Xong khi:** 6e và 6f đạt, run SITL kết thúc (hoặc dừng đúng luật GPU), README có đủ số liệu thô. Sau đó dừng và chờ Claude chấm.
 
 ### A5+ — Bước thực thi do Claude giao sau
 
