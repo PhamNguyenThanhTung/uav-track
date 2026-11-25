@@ -1,0 +1,120 @@
+{
+  "ulog": "evaluation/results/runs/tracking_3_people_20261125T022941Z/px4_runtime/log/2026-11-25/02_29_56.ulg",
+  "nav_state": [
+    [
+      -0.424,
+      "AUTO_LOITER"
+    ],
+    [
+      10.4,
+      "OFFBOARD"
+    ],
+    [
+      36.216,
+      "AUTO_RTL"
+    ],
+    [
+      44.272,
+      "OFFBOARD"
+    ]
+  ],
+  "arming_state": [
+    [
+      -0.424,
+      1
+    ],
+    [
+      10.4,
+      2
+    ],
+    [
+      44.272,
+      1
+    ]
+  ],
+  "landed": [
+    [
+      -0.412,
+      1
+    ],
+    [
+      12.236,
+      0
+    ],
+    [
+      42.256,
+      1
+    ]
+  ],
+  "failsafe_flags": {
+    "offboard_control_signal_lost": [
+      [
+        -0.436,
+        1
+      ],
+      [
+        9.392,
+        0
+      ],
+      [
+        36.204,
+        1
+      ]
+    ],
+    "gcs_connection_lost": [
+      [
+        -0.436,
+        1
+      ],
+      [
+        0.464,
+        0
+      ]
+    ],
+    "manual_control_signal_lost": [
+      [
+        -0.436,
+        1
+      ]
+    ]
+  },
+  "messages": [
+    [
+      0.02,
+      "[px4] Startup script returned successfully"
+    ],
+    [
+      36.216,
+      "[failsafe] Failsafe activated\t"
+    ],
+    [
+      36.268,
+      "[navigator] RTL: start return at 4 m (3 m above destination)\t"
+    ]
+  ],
+  "params": {
+    "NAV_DLL_ACT": 2,
+    "COM_RCL_EXCEPT": 0,
+    "NAV_RCL_ACT": 2,
+    "COM_OBL_RC_ACT": 0,
+    "COM_OF_LOSS_T": 1.0,
+    "COM_FAIL_ACT_T": 5.0,
+    "COM_RC_IN_MODE": 1,
+    "COM_DL_LOSS_T": 10,
+    "RTL_MIN_DIST": 10.0,
+    "COM_DISARM_LAND": 2.0
+  },
+  "fault_injection_gate": {
+    "offboard_loss_at": 36.204,
+    "left_offboard_after_s": 0.012,
+    "rtl_after_s": 0.012,
+    "disarm_after_s": 8.068,
+    "nav_before_disarm": "AUTO_RTL",
+    "landed_at_disarm": 1,
+    "F1_loss_detected": true,
+    "F2_left_offboard_le_1_5s": true,
+    "F3_rtl_le_8s": true,
+    "F4_disarmed_on_ground_in_rtl": true,
+    "all_pass": true
+  }
+}

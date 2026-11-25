@@ -1,0 +1,5 @@
+RUN=/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261125T022941Z
+injected_utc=2026-11-25T02:30:36.055945958Z
+altitude_control_pid=72084
+kill_rc=0
+runner_exit_code=0

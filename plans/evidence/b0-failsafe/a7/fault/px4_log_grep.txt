@@ -1,0 +1,4 @@
+51:INFO  [px4] Startup script returned successfully
+62:INFO  [uxrce_dds_client] successfully created rt/fmu/out/failsafe_flags data writer, topic id: 91
+86:WARN  [failsafe] Failsafe activated	
+88:INFO  [navigator] RTL: start return at 4 m (3 m above destination)	
