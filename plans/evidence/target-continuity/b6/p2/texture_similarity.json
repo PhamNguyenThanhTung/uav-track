@@ -1,0 +1,39 @@
+{
+  "costume_masks_on_clothing_pixels": {
+    "person_a": {
+      "person_a": 0,
+      "person_b": 0,
+      "person_c": 0
+    },
+    "person_b": {
+      "person_a": 0,
+      "person_b": 0,
+      "person_c": 0
+    },
+    "person_c": {
+      "person_a": 0,
+      "person_b": 0,
+      "person_c": 0
+    }
+  },
+  "torso_hsv_pair_distances": {
+    "person_a_vs_person_b": {
+      "hs_bhattacharyya": -0.0,
+      "hs_cosine": 1.0,
+      "hsv3d_bhattacharyya": 0.004398,
+      "hsv3d_cosine": 0.99931
+    },
+    "person_a_vs_person_c": {
+      "hs_bhattacharyya": -0.0,
+      "hs_cosine": 1.0,
+      "hsv3d_bhattacharyya": 0.004256,
+      "hsv3d_cosine": 0.999739
+    },
+    "person_b_vs_person_c": {
+      "hs_bhattacharyya": -0.0,
+      "hs_cosine": 1.0,
+      "hsv3d_bhattacharyya": 0.000126,
+      "hsv3d_cosine": 0.999583
+    }
+  }
+}

@@ -205,15 +205,15 @@ class ProductionObserver(Node):
             "target_x2", "target_y2", "yolo_ms", "tracker_ms", "processing_ms",
             "visible_person_a", "visible_person_b", "visible_person_c",
         ])
-        img_depth = 15 if self.label_source != "hsv" else 1
-        qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=img_depth,
+        qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1,
                          reliability=ReliabilityPolicy.BEST_EFFORT)
-        reliable = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=10,
+        reliable = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=30,
                               reliability=ReliabilityPolicy.RELIABLE)
-        self.create_subscription(Image, args.input_topic, self.image_cb, qos)
+        img_qos = reliable if self.label_source != "hsv" else qos
+        self.create_subscription(Image, args.input_topic, self.image_cb, img_qos)
         if self.label_source != "hsv":
             seg_topic = getattr(args, "segmentation_topic", "/custom_x500/camera/segmentation/labels_map")
-            self.create_subscription(Image, seg_topic, self.seg_cb, qos)
+            self.create_subscription(Image, seg_topic, self.seg_cb, reliable)
         self.create_subscription(Detection2DArray, args.raw_topic, self.raw_cb, reliable)
         self.create_subscription(Detection2DArray, args.target_topic, self.target_cb, reliable)
         self.create_subscription(Float64MultiArray, args.telemetry_topic, self.telemetry_cb, reliable)

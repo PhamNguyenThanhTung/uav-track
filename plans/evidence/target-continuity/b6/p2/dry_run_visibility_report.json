@@ -1,0 +1,151 @@
+{
+  "run_id": "tracking_3_people_20261125T044650Z",
+  "cleanup_status": [
+    "landed=true",
+    "land_command_exit=0",
+    "land_request_epoch_us=1795582257033485",
+    "telemetry_checked_at_us=1795582273480531",
+    "telemetry_landed=true",
+    "arming_state=1",
+    "local_z_m=0.0072548240423202515",
+    "land_timestamp_us=1795582273141352",
+    "status_timestamp_us=1795582272709032",
+    "position_timestamp_us=1795582272261032",
+    "observer_exit=0",
+    "exit_status=0"
+  ],
+  "H_enroll_40_to_50s": {
+    "visibility": {
+      "frames": 300,
+      "visible_person_a": 300
+    },
+    "detections_by_seg_label": {
+      "person_a": 300
+    }
+  },
+  "visibility_by_stage": {
+    "warmup_or_outside_test_window": {
+      "frames": 323,
+      "visible_person_a": 323,
+      "visible_person_b": 2,
+      "visible_person_c": 2
+    },
+    "A_static_camera_target_motion": {
+      "frames": 300,
+      "visible_person_a": 300,
+      "visible_person_b": 143,
+      "visible_person_c": 86
+    },
+    "B_gimbal_yaw_motion": {
+      "frames": 64,
+      "visible_person_a": 64,
+      "visible_person_b": 64,
+      "visible_person_c": 64
+    },
+    "C_person_crossing": {
+      "frames": 58,
+      "visible_person_a": 58,
+      "visible_person_b": 58,
+      "visible_person_c": 58
+    },
+    "D_three_person_occlusion_crossing": {
+      "frames": 202,
+      "visible_person_a": 202,
+      "visible_person_b": 202,
+      "visible_person_c": 202
+    },
+    "E_repeated_crossing": {
+      "frames": 1234,
+      "visible_person_a": 1234,
+      "visible_person_b": 1234,
+      "visible_person_c": 1234
+    },
+    "F_short_exit_reentry": {
+      "frames": 606,
+      "visible_person_a": 503,
+      "visible_person_b": 606,
+      "visible_person_c": 606
+    },
+    "G_long_exit_reentry": {
+      "frames": 1081,
+      "visible_person_a": 498,
+      "visible_person_b": 1081,
+      "visible_person_c": 1081
+    }
+  },
+  "detections_by_stage": {
+    "warmup_or_outside_test_window": {
+      "person_a": 323,
+      "person_b": 2,
+      "person_c": 2
+    },
+    "A_static_camera_target_motion": {
+      "person_a": 300,
+      "person_b": 137,
+      "person_c": 76,
+      "unknown": 2
+    },
+    "B_gimbal_yaw_motion": {
+      "person_c": 64,
+      "person_b": 62,
+      "person_a": 66
+    },
+    "C_person_crossing": {
+      "person_c": 59,
+      "person_a": 56,
+      "person_b": 57,
+      "unknown": 1
+    },
+    "D_three_person_occlusion_crossing": {
+      "person_b": 207,
+      "person_a": 127,
+      "person_c": 233,
+      "unknown": 4
+    },
+    "E_repeated_crossing": {
+      "person_a": 1225,
+      "person_c": 1127,
+      "person_b": 1171,
+      "unknown": 58
+    },
+    "F_short_exit_reentry": {
+      "person_b": 581,
+      "person_a": 520,
+      "person_c": 449,
+      "unknown": 45
+    },
+    "G_long_exit_reentry": {
+      "person_a": 489,
+      "person_b": 951,
+      "person_c": 1026,
+      "unknown": 36
+    }
+  },
+  "F_short_exit_absent_gaps_s": [
+    [
+      168.068,
+      171.8,
+      3.732
+    ]
+  ],
+  "F_distractor_visible_while_A_absent": {
+    "person_b": 103,
+    "person_c": 103
+  },
+  "G_long_exit_absent_gaps_s": [
+    [
+      194.368,
+      217.068,
+      22.7
+    ],
+    [
+      217.3,
+      217.568,
+      0.268
+    ]
+  ],
+  "G_distractor_visible_while_A_absent": {
+    "person_b": 583,
+    "person_c": 583
+  }
+}
