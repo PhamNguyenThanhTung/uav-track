@@ -1,0 +1,38 @@
+{
+  "run": "tracking_3_people_20261125T022152Z",
+  "returns": {
+    "G": 218.5
+  },
+  "snapshot_sha256": "a0b0e4b76ee5b213a0e569f79f79bc8931b4545edcff5378c3e19cfd6d882fb9",
+  "guard_sha256": "a0b0e4b76ee5b213a0e569f79f79bc8931b4545edcff5378c3e19cfd6d882fb9",
+  "runtime": {
+    "accepted_A": 1356,
+    "wrong": 0,
+    "unknown": 0,
+    "F_after_return_A": 0,
+    "F_first_accept": null,
+    "lost_s": 58.92,
+    "max_reference_count": 32
+  },
+  "replay": {
+    "accepted_A": 1356,
+    "wrong": 0,
+    "unknown": 0,
+    "F_after_return_A": 0,
+    "lost_s": 58.92,
+    "nonA_max_app_lost_clean": 0.5747
+  },
+  "control": {
+    "run": "20261118T175652Z",
+    "accepted_A": 884,
+    "lost_s": 97.64
+  },
+  "gate": {
+    "S0_valid": false,
+    "S1_safety": true,
+    "S2_short_return": false,
+    "S3_continuity": true,
+    "S4_replay_fidelity": true
+  },
+  "all_pass": false
+}
