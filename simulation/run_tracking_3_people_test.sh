@@ -30,6 +30,8 @@ export SDF_PATH="${MODEL_DIR}:${PX4_MODELS}:${SDF_PATH:-}"
 unset PX4_SIM_MODEL
 export PX4_SYS_AUTOSTART=4001 PX4_GZ_STANDALONE=1
 export PX4_GZ_WORLD="${WORLD_NAME}" PX4_GZ_MODEL_NAME=custom_x500_gimbal_down
+# Enforce stock PX4 failsafes (B0/A7): strip any inherited PX4_PARAM_* overrides.
+while IFS= read -r n; do unset "$n"; done < <(compgen -e | grep '^PX4_PARAM_' || true)
 
 RUN_ID="tracking_3_people_$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${PROJECT_DIR}/evaluation/results/runs/${RUN_ID}"
@@ -213,6 +215,7 @@ cat >"${OUT}/run_manifest.json" <<EOF
   "run_id": "${RUN_ID}", "project_commit": "${commit}",
   "world": "${WORLD_FILE}", "bridge_config": "${OUT}/ros_gz_bridge.yaml",
   "command": "./simulation/run_tracking_3_people_test.sh",
+  "px4_failsafes": "stock: private runtime without 4001_gz_x500.post, PX4_PARAM_* stripped, GCS heartbeat; see px4_failsafe_params.txt",
   "stop_sim_time_s": ${STOP_SIM_TIME},
   "uav_spawn_enu_m": [0, -2, 0.24], "target_altitude_m": 3.0,
   "fixed_gimbal_yaw_pitch_rad": [-1.5708, 0.82],
@@ -263,7 +266,17 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "ROS clock/camera topics were not bridged." >&2; exit 4; }
-start px4 bash -c "cd '${PX4_DIR}' && exec '${PX4_BIN}' -d"
+PX4_RUNTIME="${OUT}/px4_runtime"
+mkdir -p "${PX4_RUNTIME}"
+cp -RL "${PX4_DIR}/build/px4_sitl_default/etc" "${PX4_RUNTIME}/etc" \
+    || { echo "Failed to copy PX4 etc into ${PX4_RUNTIME}" >&2; exit 10; }
+rm -f "${PX4_RUNTIME}/etc/init.d-posix/airframes/4001_gz_x500.post"
+if [[ -e "${PX4_RUNTIME}/etc/init.d-posix/airframes/4001_gz_x500.post" ]]; then
+    echo "Refusing to run PX4 with local failsafe overrides: ${PX4_RUNTIME}/etc/init.d-posix/airframes/4001_gz_x500.post" >&2
+    exit 10
+fi
+start px4 bash -c "cd '${PX4_RUNTIME}' && exec '${PX4_BIN}' -d -w '${PX4_RUNTIME}'"
+start gcs_heartbeat python3 "${PROJECT_DIR}/simulation/gcs_heartbeat.py"
 PX4_PID="$(cat "${OUT}/px4.pid")"
 ready=false
 for _ in $(seq 1 45); do
@@ -272,6 +285,38 @@ for _ in $(seq 1 45); do
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "PX4 local-position topic was not found." >&2; exit 6; }
+
+PX4_TOOLS="${PX4_DIR}/build/px4_sitl_default/bin"
+gcs_ready=false
+listener_out=""
+for _ in $(seq 1 15); do
+    listener_out="$(cd "${PX4_RUNTIME}" && timeout 4 "${PX4_TOOLS}/px4-listener" vehicle_status -n 1 2>&1 || true)"
+    if grep -qE '^[[:space:]]*gcs_connection_lost:[[:space:]]*False[[:space:]]*$' <<<"${listener_out}"; then
+        gcs_ready=true
+        break
+    fi
+    sleep 1
+done
+printf '%s\n' "${listener_out}" >"${OUT}/px4_failsafe_params.txt"
+if [[ "${gcs_ready}" != true ]]; then
+    echo "PX4 did not report gcs_connection_lost: False within 15 checks; see ${OUT}/px4_failsafe_params.txt" >&2
+    exit 10
+fi
+for param_spec in "NAV_DLL_ACT:2" "COM_RCL_EXCEPT:0"; do
+    param_name="${param_spec%%:*}"
+    expected_val="${param_spec##*:}"
+    param_rc=0
+    param_out="$(cd "${PX4_RUNTIME}" && timeout 4 "${PX4_TOOLS}/px4-param" show "${param_name}" 2>&1)" || param_rc=$?
+    printf '\n%s\n' "${param_out}" >>"${OUT}/px4_failsafe_params.txt"
+    if [[ ${param_rc} -ne 0 ]] || ! awk -v name="${param_name}" -v expected="${expected_val}" '
+        { sub(/[[:space:]]+$/, "") }
+        index($0, name) > 0 && length($0) >= length(": " expected) && substr($0, length($0) - length(": " expected) + 1) == ": " expected { found = 1 }
+        END { exit(found ? 0 : 1) }
+    ' <<<"${param_out}"; then
+        echo "PX4 ${param_name} did not have stock value ${expected_val}: ${param_out}" >&2
+        exit 10
+    fi
+done
 
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/yaw_cmd std_msgs/msg/Float64 '{data: -1.5708}' >"${OUT}/gimbal_yaw.log" 2>&1 || true
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/pitch_cmd std_msgs/msg/Float64 '{data: 0.82}' >"${OUT}/gimbal_pitch.log" 2>&1 || true
