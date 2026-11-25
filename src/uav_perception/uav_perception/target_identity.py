@@ -72,7 +72,7 @@ class TargetIdentityManager:
         default_target_id: str = "1",
         class_name: str = "person",
         max_reacquisition_distance_px: float = 130.0,
-        max_appearance_references: int = 8,
+        max_appearance_references: int = 32,
         min_appearance_similarity: float = 0.76,
         min_appearance_margin: float = 0.05,
         max_crop_overlap_fraction: float = 0.18,
@@ -82,6 +82,7 @@ class TargetIdentityManager:
         reacquisition_confirmation_frames: int = 3,
         reacquisition_min_confidence: float = 0.60,
         reacquisition_min_auxiliary_similarity: float = 0.90,
+        reacquisition_occluded_min_auxiliary_similarity: float = 0.95,
     ):
         self.coasting_timeout_sec = float(coasting_timeout_sec)
         self.default_target_id = str(default_target_id)
@@ -100,6 +101,7 @@ class TargetIdentityManager:
         self.reacquisition_confirmation_frames = max(2, int(reacquisition_confirmation_frames))
         self.reacquisition_min_confidence = float(reacquisition_min_confidence)
         self.reacquisition_min_auxiliary_similarity = float(reacquisition_min_auxiliary_similarity)
+        self.reacquisition_occluded_min_auxiliary_similarity = float(reacquisition_occluded_min_auxiliary_similarity)
         self._session_invalidated = False
         self._pending_reacquisition_box = None
         self._pending_reacquisition_time = None
@@ -403,7 +405,8 @@ class TargetIdentityManager:
         """
         if self._state.status != TrackingStatus.LOST:
             self._abstain(now, uncertain=bool(candidates))
-        eligible = [c for c in candidates if c.clean_crop and not c.ambiguous_crop
+        eligible = [c for c in candidates if (c.clean_crop or self._occluded_reacquisition_crop(c))
+                  and not c.ambiguous_crop
                   and c.feature is not None
                   and c.confidence >= self.reacquisition_min_confidence
                   and (not require_spatial or c.motion_error <= c.motion_limit)
@@ -418,7 +421,7 @@ class TargetIdentityManager:
                 < self.min_appearance_margin)
         if not ranked or ranked[0].appearance < minimum or ambiguous:
             self._decision_reason = 'reacquisition_ambiguous' if ambiguous else 'reacquisition_gates'
-            if ambiguous or not self._hold_reacquisition_evidence(candidates, now, minimum):
+            if ambiguous or not self._hold_reacquisition_evidence(candidates, now):
                 self._clear_reacquisition_pending()
             return self._state
         best = ranked[0]
@@ -453,24 +456,22 @@ class TargetIdentityManager:
         self._decision_reason = 'reacquired_enrolled_identity'
         return self._state
 
-    def _hold_reacquisition_evidence(self, candidates: Sequence[_Candidate], now: float,
-                                     minimum_appearance: float) -> bool:
-        """Retain clean positives across uncounted bad crops for a bounded time.
+    def _occluded_reacquisition_crop(self, candidate: _Candidate) -> bool:
+        """Allow a partly overlapped, untruncated crop while LOST on a strong torso cue."""
+        return (not candidate.truncated_crop and self._auxiliary_anchor is not None
+                and candidate.auxiliary_similarity >= self.reacquisition_occluded_min_auxiliary_similarity)
 
-        A continuous fresh same-ID track and independent appearance cue may
-        bridge pose/overlap noise. Such frames never count as positive evidence,
-        teach references, or emit a target bbox. Competing matches reset above.
+    def _hold_reacquisition_evidence(self, candidates: Sequence[_Candidate], now: float) -> bool:
+        """Retain pending positives across uncounted frames of the same fresh track for a bounded time.
+
+        Low-confidence, weak-cue, or overlapped frames of the pending track never count as positive
+        evidence, teach references, or emit a target bbox. Competing matches reset above.
         """
         if (self._pending_reacquisition_started is None or
                 now-self._pending_reacquisition_started > self.coasting_timeout_sec):
             return False
         candidate = next((c for c in candidates if c.track_id == self._pending_tracker_id), None)
-        if candidate is None or candidate.feature is None or candidate.confidence < self.reacquisition_min_confidence:
-            return False
-        if self._auxiliary_anchor is not None:
-            if candidate.auxiliary_similarity < self.reacquisition_min_auxiliary_similarity:
-                return False
-        elif candidate.appearance < minimum_appearance:
+        if candidate is None or candidate.feature is None:
             return False
         dt = now-self._pending_reacquisition_time
         height = candidate.bbox[3]-candidate.bbox[1]

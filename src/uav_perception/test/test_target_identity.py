@@ -822,3 +822,12 @@ def test_last_update_time_lifecycle_and_read_only():
     # Assignment to public property is rejected
     with pytest.raises(AttributeError):
         manager.last_update_time = 1.0  # type: ignore
+
+
+def test_default_reference_budget_is_thirty_one_references_plus_anchor():
+    manager = TargetIdentityManager()
+    assert manager.max_appearance_references == 32
+    manager.update([MockTrack("target", [100, 100, 200, 300], feature=[1, 0], auxiliary=[1, 0])], 10.0)
+    for i in range(1, 60):
+        manager.update([MockTrack("target", [100, 100, 200, 300], feature=[0.98, 0.199], auxiliary=[1, 0])], 10.0 + i*.1)
+    assert manager.appearance_reference_count == 32

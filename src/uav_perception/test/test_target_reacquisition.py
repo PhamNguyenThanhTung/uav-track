@@ -170,16 +170,54 @@ def test_three_clean_matches_can_bridge_uncounted_pose_noise_without_following_b
     assert manager.update([strong],12.5).is_active
 
 
-def test_counterevidence_resets_positive_sequence_and_bad_frames_never_count():
+def test_aux_or_confidence_dip_holds_pending_without_counting():
     manager = lost()
     strong = observation(tid='new')
     manager.update([strong],12.1)
     for now in (12.2,12.3):
         assert manager.update([observation(tid='new',feature=(.65,.76))],now).bbox is None
-    manager.update([observation(tid='new',aux=(0.,1.))],12.4)
-    assert manager.update([strong],12.5).bbox is None
+    assert manager.update([observation(tid='new',aux=(0.,1.))],12.4).bbox is None
+    assert manager.update([observation(tid='new',confidence=.29)],12.5).bbox is None
     assert manager.update([strong],12.6).bbox is None
     assert manager.update([strong],12.7).is_active
+
+
+TARGET_BOX = [100, 100, 200, 300]
+OCCLUDER = [100, 240, 200, 440]  # covers 30% of the target box, none of its torso
+
+
+def occluded_recovery(manager, aux, bbox=TARGET_BOX, occluder=OCCLUDER, image_size=None):
+    for now in (12.1, 12.2, 12.3):
+        state = manager.update([observation(tid='new', aux=aux, bbox=list(bbox))], now,
+                               detection_bboxes=[list(bbox), list(occluder)], image_size=image_size)
+    return state
+
+
+def test_lost_recovery_accepts_overlapped_untruncated_crop_with_strong_torso_cue():
+    state = occluded_recovery(lost(), (1., 0.))
+    assert state.is_active and state.tracker_id == 'new'
+
+
+def test_overlapped_crop_with_ordinary_torso_cue_cannot_recover():
+    state = occluded_recovery(lost(), (.93, .3676))  # cosine 0.93: above 0.90, below 0.95
+    assert state.status == TrackingStatus.LOST and state.bbox is None
+
+
+def test_overlapped_truncated_crop_cannot_recover_even_with_strong_torso_cue():
+    manager = TargetIdentityManager(default_target_id='physical-target')
+    manager.update([observation()], 10., image_size=(1280, 720))
+    manager.update([], 12., image_size=(1280, 720))
+    state = occluded_recovery(manager, (1., 0.), bbox=[0, 100, 100, 300], occluder=[0, 240, 100, 440],
+                              image_size=(1280, 720))
+    assert state.status == TrackingStatus.LOST and state.bbox is None
+
+
+def test_overlapped_crop_without_enrolled_torso_cue_cannot_recover():
+    manager = TargetIdentityManager(default_target_id='physical-target')
+    manager.update([observation(aux=None)], 10.)
+    manager.update([], 12.)
+    state = occluded_recovery(manager, None)
+    assert state.status == TrackingStatus.LOST and state.bbox is None
 
 
 def test_confirmation_memory_expires_despite_continuous_unconfirmed_track():
