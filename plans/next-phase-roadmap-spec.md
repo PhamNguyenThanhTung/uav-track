@@ -76,6 +76,11 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - FIFO31 gỡ được đuôi thảm hoạ của R2: `183501Z` 1.934 accept, baseline 1.244.
   - Giới hạn: đánh giá in-sample, replay open-loop, chỉ một kịch bản.
   - **Bước kế:** spec A6 đã viết (mục 3), gồm implement, test, kiểm tương đương 19 capture, một run SITL với gate S0–S4 chốt trước. Chỉ giao Anti sau khi người dùng duyệt. Sau A6, Claude chấm `a6/verdict.md`.
+- **A6 (2026-11-25): PASS run SITL xác nhận.** Chi tiết ở [a6/verdict.md](evidence/target-continuity/a6/verdict.md).
+  - Code commit `3f93914`; kiểm tương đương 19/19.
+  - Run `20261125T015148Z`: 0 wrong/unknown, 46 accept sau short return (control 0), accepted 1.295 (control 884), LOST 63,9 s (control 97,6 s). Replay khớp runtime.
+  - Giới hạn: N = 1, một kịch bản. Đây chưa phải nghiệm thu sprint.
+  - **Bước kế:** A4 (`PROGRESS.md`), sau đó B5 (T3/T4).
 
 ---
 
