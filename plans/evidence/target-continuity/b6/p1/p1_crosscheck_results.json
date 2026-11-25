@@ -1,0 +1,682 @@
+{
+  "run_id": "tracking_3_people_20261125T033438Z",
+  "world": "target_reacquisition_test",
+  "tracking_model": "custom_x500_gimbal_down_label",
+  "label_source": "both",
+  "actor_label_map": {
+    "1": "person_a",
+    "2": "person_b",
+    "3": "person_c"
+  },
+  "cleanup_status": [
+    "landed=true",
+    "land_command_exit=0",
+    "land_request_epoch_us=1795577925334833",
+    "telemetry_checked_at_us=1795577937895578",
+    "telemetry_landed=true",
+    "arming_state=1",
+    "local_z_m=0.0713716447353363",
+    "land_timestamp_us=1795577937555153",
+    "status_timestamp_us=1795577937591153",
+    "position_timestamp_us=1795577937427153",
+    "observer_exit=0",
+    "exit_status=0"
+  ],
+  "total_camera_trace_rows": 4415,
+  "missing_segmentation_rows": 7,
+  "perception_fps_wall": 21.626,
+  "latency_ms": {
+    "yolo_ms": {
+      "mean": 7.39601053543089,
+      "p95": 10.487735000151586,
+      "max": 43.51154300002236
+    },
+    "tracker_ms": {
+      "mean": 21.054742839396464,
+      "p95": 80.66416425021995,
+      "max": 327.8384149998601
+    },
+    "processing_ms": {
+      "mean": 40.13759983167494,
+      "p95": 97.54801234967088,
+      "max": 377.8867529999843
+    }
+  },
+  "raw_detections_hsv_ge_0p9": {
+    "total": 8117,
+    "matched": 8095,
+    "mismatched": 22,
+    "agreement_rate": 0.99729,
+    "mismatches_sample": [
+      {
+        "sim_time_s": 72.2,
+        "stage": "C_person_crossing",
+        "bbox": [
+          781.6,
+          136.1,
+          844.5,
+          304.9
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9821,
+        "seg_label": "person_b",
+        "seg_fraction": 0.526
+      },
+      {
+        "sim_time_s": 75.4,
+        "stage": "C_person_crossing",
+        "bbox": [
+          695.5,
+          145.9,
+          797.0,
+          456.9
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9261,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4815
+      },
+      {
+        "sim_time_s": 75.8,
+        "stage": "C_person_crossing",
+        "bbox": [
+          708.2,
+          141.9,
+          780.7,
+          273.9
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9887,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4617
+      },
+      {
+        "sim_time_s": 76.568,
+        "stage": "C_person_crossing",
+        "bbox": [
+          700.4,
+          125.3,
+          800.7,
+          438.5
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9106,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4671
+      },
+      {
+        "sim_time_s": 100.5,
+        "stage": "D_three_person_occlusion_crossing",
+        "bbox": [
+          657.3,
+          195.4,
+          742.6,
+          499.3
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9091,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4925
+      },
+      {
+        "sim_time_s": 104.636,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          493.0,
+          141.5,
+          601.1,
+          469.5
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9826,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4796
+      },
+      {
+        "sim_time_s": 135.068,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          447.8,
+          210.9,
+          614.3,
+          503.8
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9269,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4992
+      },
+      {
+        "sim_time_s": 140.568,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          709.3,
+          165.9,
+          831.8,
+          361.2
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9955,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4948
+      },
+      {
+        "sim_time_s": 148.968,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          728.9,
+          231.1,
+          902.9,
+          531.6
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9881,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4807
+      },
+      {
+        "sim_time_s": 151.4,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          804.9,
+          199.8,
+          951.2,
+          455.9
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9275,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4927
+      },
+      {
+        "sim_time_s": 152.4,
+        "stage": "E_repeated_crossing",
+        "bbox": [
+          828.4,
+          197.2,
+          949.9,
+          427.6
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9247,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4361
+      },
+      {
+        "sim_time_s": 164.8,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          690.4,
+          117.8,
+          758.8,
+          327.1
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9554,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4829
+      },
+      {
+        "sim_time_s": 168.636,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          1126.8,
+          338.5,
+          1279.8,
+          509.7
+        ],
+        "hsv_label": "unknown",
+        "hsv_fraction": 1.0,
+        "seg_label": "person_c",
+        "seg_fraction": 1.0
+      },
+      {
+        "sim_time_s": 179.2,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          1205.3,
+          442.9,
+          1279.7,
+          524.2
+        ],
+        "hsv_label": "unknown",
+        "hsv_fraction": 1.0,
+        "seg_label": "person_c",
+        "seg_fraction": 1.0
+      },
+      {
+        "sim_time_s": 183.4,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          624.9,
+          109.3,
+          761.0,
+          301.4
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9972,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4558
+      },
+      {
+        "sim_time_s": 185.268,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          672.0,
+          121.8,
+          761.8,
+          351.2
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9368,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5435
+      },
+      {
+        "sim_time_s": 185.336,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          688.1,
+          121.6,
+          764.1,
+          342.4
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9637,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5253
+      },
+      {
+        "sim_time_s": 185.868,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          668.7,
+          121.7,
+          778.3,
+          336.6
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9805,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5078
+      },
+      {
+        "sim_time_s": 186.6,
+        "stage": "F_short_exit_reentry",
+        "bbox": [
+          688.8,
+          117.5,
+          805.1,
+          326.9
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9749,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5182
+      },
+      {
+        "sim_time_s": 224.068,
+        "stage": "G_long_exit_reentry",
+        "bbox": [
+          689.6,
+          121.6,
+          818.0,
+          329.8
+        ],
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9759,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4946
+      }
+    ]
+  },
+  "track_observations_hsv_ge_0p9": {
+    "total": 7959,
+    "matched": 7947,
+    "mismatched": 12,
+    "agreement_rate": 0.998492,
+    "mismatches_sample": [
+      {
+        "sim_time_s": 75.4,
+        "stage": "C_person_crossing",
+        "track_id": "26",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9261,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4815
+      },
+      {
+        "sim_time_s": 76.568,
+        "stage": "C_person_crossing",
+        "track_id": "26",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9106,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4671
+      },
+      {
+        "sim_time_s": 100.5,
+        "stage": "D_three_person_occlusion_crossing",
+        "track_id": "74",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9091,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4925
+      },
+      {
+        "sim_time_s": 104.636,
+        "stage": "E_repeated_crossing",
+        "track_id": "82",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9826,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4796
+      },
+      {
+        "sim_time_s": 135.068,
+        "stage": "E_repeated_crossing",
+        "track_id": "118",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9269,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4992
+      },
+      {
+        "sim_time_s": 148.968,
+        "stage": "E_repeated_crossing",
+        "track_id": "154",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9881,
+        "seg_label": "unknown",
+        "seg_fraction": 0.4807
+      },
+      {
+        "sim_time_s": 168.636,
+        "stage": "F_short_exit_reentry",
+        "track_id": "151",
+        "hsv_label": "unknown",
+        "hsv_fraction": 1.0,
+        "seg_label": "person_c",
+        "seg_fraction": 1.0
+      },
+      {
+        "sim_time_s": 185.268,
+        "stage": "F_short_exit_reentry",
+        "track_id": "188",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9368,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5435
+      },
+      {
+        "sim_time_s": 185.336,
+        "stage": "F_short_exit_reentry",
+        "track_id": "188",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9637,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5253
+      },
+      {
+        "sim_time_s": 185.868,
+        "stage": "F_short_exit_reentry",
+        "track_id": "188",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9805,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5078
+      },
+      {
+        "sim_time_s": 186.6,
+        "stage": "F_short_exit_reentry",
+        "track_id": "188",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9749,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5182
+      },
+      {
+        "sim_time_s": 227.5,
+        "stage": "G_long_exit_reentry",
+        "track_id": "225",
+        "hsv_label": "person_c",
+        "hsv_fraction": 0.9692,
+        "seg_label": "person_a",
+        "seg_fraction": 0.5189
+      }
+    ]
+  },
+  "visibility_agreement": {
+    "person_a": {
+      "agreed_frames": 4328,
+      "total_frames": 4408,
+      "mismatched_frames": 80,
+      "agreement_rate": 0.981851,
+      "mismatch_breakdown": {
+        "hsv=True_seg=False": 42,
+        "hsv=False_seg=True": 38
+      },
+      "mismatch_examples": [
+        {
+          "sim_time_s": 128.0,
+          "stage": "E_repeated_crossing",
+          "hsv": true,
+          "seg": false
+        },
+        {
+          "sim_time_s": 140.0,
+          "stage": "E_repeated_crossing",
+          "hsv": true,
+          "seg": false
+        },
+        {
+          "sim_time_s": 148.0,
+          "stage": "E_repeated_crossing",
+          "hsv": true,
+          "seg": false
+        },
+        {
+          "sim_time_s": 168.3,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.336,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.368,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.468,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.6,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.636,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 168.668,
+          "stage": "F_short_exit_reentry",
+          "hsv": false,
+          "seg": true
+        }
+      ]
+    },
+    "person_b": {
+      "agreed_frames": 4404,
+      "total_frames": 4408,
+      "mismatched_frames": 4,
+      "agreement_rate": 0.999093,
+      "mismatch_breakdown": {
+        "hsv=False_seg=True": 4
+      },
+      "mismatch_examples": [
+        {
+          "sim_time_s": 61.6,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.636,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.668,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.7,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        }
+      ]
+    },
+    "person_c": {
+      "agreed_frames": 4291,
+      "total_frames": 4408,
+      "mismatched_frames": 117,
+      "agreement_rate": 0.973457,
+      "mismatch_breakdown": {
+        "hsv=False_seg=True": 117
+      },
+      "mismatch_examples": [
+        {
+          "sim_time_s": 61.136,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.168,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.2,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 61.236,
+          "stage": "A_static_camera_target_motion",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 87.868,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 87.968,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 88.036,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 88.068,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 88.1,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        },
+        {
+          "sim_time_s": 88.136,
+          "stage": "D_three_person_occlusion_crossing",
+          "hsv": false,
+          "seg": true
+        }
+      ]
+    }
+  },
+  "guard_runtime": {
+    "accepted_by_hsv": {
+      "person_a": 1168
+    },
+    "accepted_by_seg": {
+      "person_a": 1168
+    },
+    "wrong_hsv": 0,
+    "unknown_hsv": 0,
+    "wrong_seg": 0,
+    "unknown_seg": 0
+  },
+  "copied_sample_images": {
+    "det_hsv90_mismatch": [
+      "samples/det_hsv90_mismatch_01_t072.200s.png",
+      "samples/det_hsv90_mismatch_02_t075.400s.png",
+      "samples/det_hsv90_mismatch_03_t075.800s.png",
+      "samples/det_hsv90_mismatch_04_t076.568s.png",
+      "samples/det_hsv90_mismatch_05_t100.500s.png",
+      "samples/det_hsv90_mismatch_06_t104.636s.png"
+    ],
+    "vis_mismatch_person_a": [
+      "samples/vis_mismatch_person_a_01_t128.000s.png",
+      "samples/vis_mismatch_person_a_02_t140.000s.png",
+      "samples/vis_mismatch_person_a_03_t148.000s.png",
+      "samples/vis_mismatch_person_a_04_t168.300s.png",
+      "samples/vis_mismatch_person_a_05_t168.336s.png",
+      "samples/vis_mismatch_person_a_06_t168.368s.png"
+    ],
+    "vis_mismatch_person_b": [
+      "samples/vis_mismatch_person_b_01_t061.600s.png",
+      "samples/vis_mismatch_person_b_02_t061.636s.png",
+      "samples/vis_mismatch_person_b_03_t061.668s.png",
+      "samples/vis_mismatch_person_b_04_t061.700s.png"
+    ],
+    "vis_mismatch_person_c": [
+      "samples/vis_mismatch_person_c_01_t061.136s.png",
+      "samples/vis_mismatch_person_c_02_t061.168s.png",
+      "samples/vis_mismatch_person_c_03_t061.200s.png",
+      "samples/vis_mismatch_person_c_04_t061.236s.png",
+      "samples/vis_mismatch_person_c_05_t087.868s.png",
+      "samples/vis_mismatch_person_c_06_t087.968s.png"
+    ]
+  },
+  "p1_gates": {
+    "det_hsv90_agreement_ge_0p99": true,
+    "obs_hsv90_agreement_ge_0p99": true,
+    "visible_agreement_all_people_ge_0p98": false,
+    "perception_fps_ge_16p5": true,
+    "guard_zero_wrong_zero_unknown_hsv_and_seg": true,
+    "zero_missing_seg_frames": false
+  },
+  "all_p1_gates_passed": false
+}
