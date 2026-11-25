@@ -70,6 +70,16 @@ Published and subscribed by `uav_control/altitude_control` via `MicroXRCEAgent` 
 | `/fmu/in/vehicle_command` | `px4_msgs/msg/VehicleCommand` | Node -> PX4 | Best Effort, Volatile, Depth 10 | Sends Arming (`ARM_DISARM`) and Offboard mode (`DO_SET_MODE: 1, 6`) commands |
 | `/fmu/out/vehicle_local_position_v1` | `px4_msgs/msg/VehicleLocalPosition` | PX4 -> Node | Best Effort, Transient Local, Depth 10 | Vehicle NED coordinates, velocity, and heading. Node falls back to `/fmu/out/vehicle_local_position` if unversioned. |
 
+### SITL failsafe configuration per launch path
+
+| Launch path | PX4 runtime | GCS heartbeat | `NAV_DLL_ACT` / `COM_RCL_EXCEPT` |
+|---|---|---|---|
+| `simulation/run_tracking_3_people_test.sh` (since `57ae756`) | Private `${OUT}/px4_runtime`, local `4001_gz_x500.post` removed, `PX4_PARAM_*` stripped | `simulation/gcs_heartbeat.py` (`udpout:127.0.0.1:18570`) | Stock 2 / 0, asserted; the run exits 10 on mismatch |
+| `simulation/run_live_demo.py`, `evaluation/verify_sitl.py` | Private runtime, `.post` removed | Built in | Stock 2 / 0, asserted |
+| `launch_simulation.sh`, `launch_phase4a_review.sh` | Shared build directory | Only when QGC is open | Relaxed 0 / 4 (exports plus the untracked `.post` in the PX4 tree) |
+
+With stock values, stopping the Offboard setpoint stream for longer than `COM_OF_LOSS_T` (1 s) switches PX4 to `AUTO_RTL`, which lands and disarms. This was runtime-verified once on the tracking path ([A7 verdict](../plans/evidence/b0-failsafe/a7/verdict.md)).
+
 ---
 
 ## 5. Current Control Contract

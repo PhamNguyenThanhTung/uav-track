@@ -86,6 +86,11 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - `NAV_DLL_ACT=0` cần để arm khi không có GCS; `COM_RCL_EXCEPT=4` thừa trong run headless. Failsafe mất offboard → RTL vẫn còn, nhưng chưa thử bằng fault injection.
   - Không ảnh hưởng tới kết luận perception đã có, vì không failsafe nào kích hoạt.
   - **Bước kế:** A7 (mục 3), người dùng đã duyệt 2026-11-25: runner tracking chạy stock, gửi heartbeat GCS, assert tham số, kèm fault injection. `launch_simulation.sh` giữ nguyên.
+- **A7 (2026-11-25): PASS, giữ.** Phán quyết ở [a7/verdict.md](evidence/b0-failsafe/a7/verdict.md).
+  - Code `57ae756` (Anti): runner tracking chạy private PX4 runtime không có `.post`, strip `PX4_PARAM_*`, gửi heartbeat GCS, assert `NAV_DLL_ACT=2`, `COM_RCL_EXCEPT=0`.
+  - R3 full run: tham số stock, 0 wrong / 0 unknown. R2 fault injection: mất offboard → `AUTO_RTL` sau 12 ms → hạ cánh, disarm trong RTL; F1–F4 đạt.
+  - Sai lệch P2: cleanup dừng node control 1 s trước lệnh Land, nên failsafe stock kích hoạt lúc cuối run. Vô hại, có từ trước A7.
+  - **Bước kế:** B5 (T3/T4).
 
 ---
 
