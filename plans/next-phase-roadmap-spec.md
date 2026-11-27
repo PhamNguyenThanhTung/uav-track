@@ -113,6 +113,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Contract ghi phạm vi đã chứng minh là các áo khác nhau khoảng 110–120° hue (cảnh B5), và ghi rằng chỉ khác độ sáng là không đủ.
   - **B7 được mở trong phạm vi đó.** Phạm vi màu là giả định vận hành của B7, cùng với failsafe mất target. Hỗ trợ cảnh trang phục giống hoặc gần giống chưa có.
   - **Bước kế:** B7, `MotionArbiter`. Plan cho agent thực hiện: [b7-motion-arbiter-plan.md](b7-motion-arbiter-plan.md). Trạng thái: PLAN, chưa triển khai.
+- **B7 P0 (2026-11-27): PASS.** Sai số chiếu ở 3–8 m: median 0,215 m, p95 0,487 m. Review: [b7/p0/review.md](evidence/b7/p0/review.md). **Bước kế:** P1 `design.md`.
 
 ---
 
