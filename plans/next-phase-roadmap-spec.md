@@ -100,7 +100,11 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Khoảng 96% wrong accept là continuation hoặc reassociation sau khi tracker chuyển sang distractor. Appearance và torso cue của A và B/C trùng nhau, median 0,74–0,77.
   - Baseline guard-only replay cũng sai (212–403 wrong), nên đây không phải regression của A6.
   - Theo plan, B6 không vá guard. B7 vẫn bị chặn.
-  - **Bước kế:** B6b, chẩn đoán offline trên 3 run B6 về cách loại distractor khi không có cue màu. Plan cho agent thực hiện: [b6b-distractor-diagnosis-plan.md](b6b-distractor-diagnosis-plan.md), chưa triển khai.
+  - **Bước kế:** B6b, chẩn đoán offline trên 3 run B6 về cách loại distractor khi không có cue màu. Plan cho agent thực hiện: [b6b-distractor-diagnosis-plan.md](b6b-distractor-diagnosis-plan.md).
+- **B6b (2026-11-27): chẩn đoán xong, ACCEPT, có một sửa chữa ở P1.** Chi tiết ở [b6b/verdict.md](evidence/target-continuity/b6b/verdict.md).
+  - Trên holdout, không tín hiệu nào tách được A với B/C: AUC cao nhất 0,63, còn ở cảnh màu khoảng 0,99. 0/16 rule đã chốt trước đạt tiêu chí. An toàn chỉ có được bằng cách đổi lấy mất continuity.
+  - 34 episode nhầm: mở đầu bằng `coasting_spatial` chiếm 45% frame, `reassociation` 34%, `reacquisition` 14%, tracker swap thật chỉ 6%.
+  - **Bước kế:** người dùng chọn hướng ở cấp dự án: giới hạn phạm vi vận hành, đổi ReID hay cue, người vận hành xác nhận, hoặc holdout trung gian. B7 vẫn bị chặn cho tới khi có quyết định.
 
 ---
 
