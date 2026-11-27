@@ -94,7 +94,13 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
 - **B5 (2026-11-25): chẩn đoán T3/T4 xong, không có rule mới.** Chi tiết ở [b5/README.md](evidence/target-continuity/b5/README.md).
   - Trên 2 run code A6: overlap latch giữ tối đa 0,63 s sau khi tách; 0 reference học từ B/C hoặc crop lẫn; accept sau candidate mạnh khi re-entry 0,06–0,53 s.
   - Phần mất còn lại trên frame A đã tách chủ yếu do appearance < 0,76. Tín hiệu tách được là torso cue màu áo, cùng nguồn với nhãn HSV, nên không chứng minh an toàn được trong cảnh này.
-  - **Bước kế:** B6, holdout T6 (trang phục giống nhau, nhãn độc lập màu). Plan cho agent thực hiện: [b6-holdout-plan.md](b6-holdout-plan.md), chưa triển khai.
+  - **Bước kế:** B6, holdout T6 (trang phục giống nhau, nhãn độc lập màu). Plan cho agent thực hiện: [b6-holdout-plan.md](b6-holdout-plan.md).
+- **B6 (2026-11-27): holdout FAIL.** Chi tiết ở [b6/verdict.md](evidence/target-continuity/b6/verdict.md).
+  - Cảnh 3 người mặc cùng bộ đồ xám, nhãn segmentation của simulator. Cả 3 run fail G1 và G2: 535–860 wrong accept, 224–303 accept khi A vắng. G0, G3 và G5 đạt.
+  - Khoảng 96% wrong accept là continuation hoặc reassociation sau khi tracker chuyển sang distractor. Appearance và torso cue của A và B/C trùng nhau, median 0,74–0,77.
+  - Baseline guard-only replay cũng sai (212–403 wrong), nên đây không phải regression của A6.
+  - Theo plan, B6 không vá guard. B7 vẫn bị chặn.
+  - **Bước kế:** mở một bước B mới (B6b) về cách loại distractor khi không có cue màu. Cần spec riêng, bắt đầu bằng chẩn đoán offline trên 3 run B6.
 
 ---
 
