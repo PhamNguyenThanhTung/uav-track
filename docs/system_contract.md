@@ -49,6 +49,15 @@ This document specifies the exact active ROS 2 and Gazebo interfaces, message ty
 - `/yolo/reset_target` (`std_srvs/srv/Trigger`) explicitly resets target identity. The next fresh person observation can be acquired after reset.
 - `/yolo/performance` (`std_msgs/msg/String`, reliable depth 10) is optional and disabled by default. `enable_performance_debug=true` adds source/receipt, YOLO, tracker/ReID/GMC, guard, publish and callback-completion timestamps and durations. It does not change the existing five-value `/yolo/telemetry` message.
 - Ordinary `LOST` preserves bounded identity references (enrollment anchor plus up to 31 FIFO references) and can recover the same logical target after three fresh stable identity confirmations, including a new tracker ID. While `LOST`, a confirmation frame needs a clean crop, or an untruncated, unambiguous crop whose torso-cue similarity is at least 0.95; low-confidence or weak-cue frames of the pending track are held without counting. Appearance ambiguity produces no bbox. Clock rewind/invalid source time invalidates the session and requires reset.
+- **Identity-safety operating scope (B6/B6c).**
+  - **Demonstrated scope.** Target identity safety (0 wrong accepts, 0 accepts while the target is absent) is demonstrated, in SITL only, when the target's shirt hue differs from every nearby person by about 110–120°, as in the colored-costume scene of B5. Operation in scenes where a nearby person wears the same or a similar color is **outside the validated scope**.
+  - **What separates people.** The torso cue (HS histogram, value ignored) does; ReID appearance alone does not.
+  - **Closer colors ([B6c verdict](../plans/evidence/target-continuity/b6c/verdict.md)):**
+    - **20° hue:** held safety in 3/3 runs, but did not pass its pre-registered recovery gate.
+    - **10° hue:** produced one wrong accept, a single frame where the box mixed two people during a crossing.
+    - **Same hue, brightness only:** failed with 383 wrong accepts.
+  - **Identical clothing:** failed ([B6 verdict](../plans/evidence/target-continuity/b6/verdict.md)).
+  - **Not validated:** real camera data and other lighting.
 - `enable_lazy_diagnostics=true` skips annotation drawing/encoding/publication while the annotated-image publisher has no subscribers. Its default is true; false restores always-render behavior. Connected subscribers receive the original source header/encoding and HUD. This does not change target output, guard JPEG policy, source-time checks or the serialized tracker path. See the [concurrency/ReID experiments](performance/perception_concurrency_reid_experiments.md).
 - With `enable_guard_debug=true`, `/yolo/guard_debug` (`std_msgs/msg/String`, reliable depth 10) provides optional JSON candidate inputs, gate/transition diagnostics, and JPEG data for local evaluation/replay. It is absent by default; evaluation labels are never supplied to the manager.
 - With `enable_gimbal_tracking=false`, target detection and identity validation continue, but no gimbal commands are issued. Annotated images retain the input image encoding.

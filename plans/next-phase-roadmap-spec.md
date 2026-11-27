@@ -105,6 +105,13 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Trên holdout, không tín hiệu nào tách được A với B/C: AUC cao nhất 0,63, còn ở cảnh màu khoảng 0,99. 0/16 rule đã chốt trước đạt tiêu chí. An toàn chỉ có được bằng cách đổi lấy mất continuity.
   - 34 episode nhầm: mở đầu bằng `coasting_spatial` chiếm 45% frame, `reassociation` 34%, `reacquisition` 14%, tracker swap thật chỉ 6%.
   - **Bước kế:** người dùng chọn hướng ở cấp dự án: giới hạn phạm vi vận hành, đổi ReID hay cue, người vận hành xác nhận, hoặc holdout trung gian. B7 vẫn bị chặn cho tới khi có quyết định.
+- **Quyết định của người dùng (2026-11-27):** tạm giới hạn phạm vi vận hành ở cảnh target mặc khác màu với người xung quanh. Hỗ trợ trang phục giống nhau để sau. Trước đó chạy holdout trung gian B6c để đo mức khác màu cần thiết.
+- **B6c (2026-11-27): không mức nào PASS theo lock.** Chi tiết ở [b6c/verdict.md](evidence/target-continuity/b6c/verdict.md).
+  - `hue20`: an toàn 3/3 (0 wrong, 0 accept khi A vắng), nhưng G3 hụt exit F ở 3/3 run, trong đó 2 run exit không xảy ra.
+  - `hue10`: 1 wrong, là box lẫn hai người lúc giao cắt.
+  - `value` (chỉ khác độ sáng): 383 wrong.
+  - Contract ghi phạm vi đã chứng minh là các áo khác nhau khoảng 110–120° hue (cảnh B5), và ghi rằng chỉ khác độ sáng là không đủ.
+  - **B7 được mở trong phạm vi đó.** Phạm vi màu là giả định vận hành của B7, cùng với failsafe mất target. Hỗ trợ cảnh trang phục giống hoặc gần giống chưa có.
 
 ---
 
@@ -640,7 +647,7 @@ Các bước dạng "chạy matrix N run", "thêm fixture theo timeline đã ch�
 | B4 | Quyết định số phận provisional: giữ `off`, giữ `shadow`, hay đề xuất `on` mặc định. Điều kiện tối thiểu: B2 cho thấy ON tốt hơn OFF có ý nghĩa thống kê, 0 wrong/unknown trên mọi run | B2 | Quyết định + diff docs |
 | B5 | T3 crossing/occlusion, T4 re-entry theo `target-continuity-sprint-spec.md` mục 5. Mình thiết kế rule thoát overlap, xử lý reference contamination, pending/reset | B3, B4 | Spec A cho fixture/replay |
 | B6 | T5 (chỉ khi upstream là nút thắt), T6 holdout: cảnh mới, trang phục không phân biệt bằng màu, dữ liệu giữ riêng | B5 | Phán quyết nghiệm thu sprint |
-| B7 | `MotionArbiter` (UAV tự bay theo target): thiết kế điều khiển, frame NED/ENU, giới hạn vận tốc, failsafe mất target/mất camera/mất GPU. Rủi ro cao: PLAN → IMPLEMENT → TEST → RUNTIME VERIFY → REVIEW | Chỉ mở sau B6 PASS | Spec riêng |
+| B7 | `MotionArbiter` (UAV tự bay theo target): thiết kế điều khiển, frame NED/ENU, giới hạn vận tốc, failsafe mất target/mất camera/mất GPU. Rủi ro cao: PLAN → IMPLEMENT → TEST → RUNTIME VERIFY → REVIEW | Mở 2026-11-27 trong phạm vi target khác màu (B6 FAIL, B6c, quyết định của người dùng) | Spec riêng |
 
 Giới hạn thời gian: nếu B2 nhánh thống kê vẫn không cho tín hiệu rõ sau một vòng matrix, mình dừng hướng attribution provisional và chuyển thẳng sang B3 (sửa guard native), vì đó là nút thắt thật.
 
