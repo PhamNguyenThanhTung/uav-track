@@ -100,7 +100,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - Khoảng 96% wrong accept là continuation hoặc reassociation sau khi tracker chuyển sang distractor. Appearance và torso cue của A và B/C trùng nhau, median 0,74–0,77.
   - Baseline guard-only replay cũng sai (212–403 wrong), nên đây không phải regression của A6.
   - Theo plan, B6 không vá guard. B7 vẫn bị chặn.
-  - **Bước kế:** mở một bước B mới (B6b) về cách loại distractor khi không có cue màu. Cần spec riêng, bắt đầu bằng chẩn đoán offline trên 3 run B6.
+  - **Bước kế:** B6b, chẩn đoán offline trên 3 run B6 về cách loại distractor khi không có cue màu. Plan cho agent thực hiện: [b6b-distractor-diagnosis-plan.md](b6b-distractor-diagnosis-plan.md), chưa triển khai.
 
 ---
 
