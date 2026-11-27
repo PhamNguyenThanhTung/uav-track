@@ -1,0 +1,284 @@
+{
+  "holdout_run1": {
+    "total_writes": 366,
+    "by_actor": {
+      "person_a": 194,
+      "person_c": 21,
+      "person_b": 151
+    },
+    "bc_fraction": 0.4699,
+    "first_wrong_t": 60.968,
+    "first_contaminated_t": 69.936,
+    "contamination_vs_first_wrong": "contaminated_after_first_wrong",
+    "by_time_window": {
+      "0_62s": {
+        "total": 90,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "62_102s": {
+        "total": 60,
+        "bc_writes": 21,
+        "bc_fraction": 0.35
+      },
+      "102_162s": {
+        "total": 141,
+        "bc_writes": 100,
+        "bc_fraction": 0.7092
+      },
+      "162_188s": {
+        "total": 37,
+        "bc_writes": 30,
+        "bc_fraction": 0.8108
+      },
+      "188_240s": {
+        "total": 38,
+        "bc_writes": 21,
+        "bc_fraction": 0.5526
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 843,
+      "gallery_median": 0.8489,
+      "anchor_median": 0.71,
+      "delta_median": 0.1471,
+      "delta_p90": 0.2321,
+      "delta_max": 0.3722,
+      "anchor_below_0p76_rescued_by_gallery": 682
+    }
+  },
+  "holdout_run2": {
+    "total_writes": 261,
+    "by_actor": {
+      "person_a": 92,
+      "person_b": 102,
+      "person_c": 67
+    },
+    "bc_fraction": 0.6475,
+    "first_wrong_t": 59.1,
+    "first_contaminated_t": 59.1,
+    "contamination_vs_first_wrong": "same_frame_as_first_wrong",
+    "by_time_window": {
+      "0_62s": {
+        "total": 10,
+        "bc_writes": 1,
+        "bc_fraction": 0.1
+      },
+      "62_102s": {
+        "total": 58,
+        "bc_writes": 36,
+        "bc_fraction": 0.6207
+      },
+      "102_162s": {
+        "total": 84,
+        "bc_writes": 55,
+        "bc_fraction": 0.6548
+      },
+      "162_188s": {
+        "total": 39,
+        "bc_writes": 34,
+        "bc_fraction": 0.8718
+      },
+      "188_240s": {
+        "total": 70,
+        "bc_writes": 43,
+        "bc_fraction": 0.6143
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 843,
+      "gallery_median": 0.8456,
+      "anchor_median": 0.5072,
+      "delta_median": 0.3348,
+      "delta_p90": 0.4571,
+      "delta_max": 0.5644,
+      "anchor_below_0p76_rescued_by_gallery": 820
+    }
+  },
+  "holdout_run3": {
+    "total_writes": 272,
+    "by_actor": {
+      "person_a": 187,
+      "person_b": 46,
+      "person_c": 39
+    },
+    "bc_fraction": 0.3125,
+    "first_wrong_t": 60.936,
+    "first_contaminated_t": 74.5,
+    "contamination_vs_first_wrong": "contaminated_after_first_wrong",
+    "by_time_window": {
+      "0_62s": {
+        "total": 66,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "62_102s": {
+        "total": 80,
+        "bc_writes": 24,
+        "bc_fraction": 0.3
+      },
+      "102_162s": {
+        "total": 76,
+        "bc_writes": 42,
+        "bc_fraction": 0.5526
+      },
+      "162_188s": {
+        "total": 10,
+        "bc_writes": 6,
+        "bc_fraction": 0.6
+      },
+      "188_240s": {
+        "total": 40,
+        "bc_writes": 13,
+        "bc_fraction": 0.325
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 523,
+      "gallery_median": 0.8475,
+      "anchor_median": 0.6434,
+      "delta_median": 0.2149,
+      "delta_p90": 0.2965,
+      "delta_max": 0.3931,
+      "anchor_below_0p76_rescued_by_gallery": 489
+    }
+  },
+  "color_a6": {
+    "total_writes": 366,
+    "by_actor": {
+      "person_a": 366
+    },
+    "bc_fraction": 0.0,
+    "first_wrong_t": null,
+    "first_contaminated_t": null,
+    "contamination_vs_first_wrong": "no_contamination",
+    "by_time_window": {
+      "0_62s": {
+        "total": 157,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "62_102s": {
+        "total": 118,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "102_162s": {
+        "total": 72,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "162_188s": {
+        "total": 7,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "188_240s": {
+        "total": 12,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 0,
+      "gallery_median": null,
+      "anchor_median": null,
+      "delta_median": null,
+      "delta_p90": null,
+      "delta_max": null,
+      "anchor_below_0p76_rescued_by_gallery": 0
+    }
+  },
+  "color_r3": {
+    "total_writes": 398,
+    "by_actor": {
+      "person_a": 398
+    },
+    "bc_fraction": 0.0,
+    "first_wrong_t": null,
+    "first_contaminated_t": null,
+    "contamination_vs_first_wrong": "no_contamination",
+    "by_time_window": {
+      "0_62s": {
+        "total": 180,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "62_102s": {
+        "total": 103,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "102_162s": {
+        "total": 92,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "162_188s": {
+        "total": 12,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "188_240s": {
+        "total": 11,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 0,
+      "gallery_median": null,
+      "anchor_median": null,
+      "delta_median": null,
+      "delta_p90": null,
+      "delta_max": null,
+      "anchor_below_0p76_rescued_by_gallery": 0
+    }
+  },
+  "color_b6p1": {
+    "total_writes": 433,
+    "by_actor": {
+      "person_a": 433
+    },
+    "bc_fraction": 0.0,
+    "first_wrong_t": null,
+    "first_contaminated_t": null,
+    "contamination_vs_first_wrong": "no_contamination",
+    "by_time_window": {
+      "0_62s": {
+        "total": 247,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "62_102s": {
+        "total": 109,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "102_162s": {
+        "total": 55,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "162_188s": {
+        "total": 10,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      },
+      "188_240s": {
+        "total": 12,
+        "bc_writes": 0,
+        "bc_fraction": 0.0
+      }
+    },
+    "wrong_accept_after_contam_appearance_delta": {
+      "n": 0,
+      "gallery_median": null,
+      "anchor_median": null,
+      "delta_median": null,
+      "delta_p90": null,
+      "delta_max": null,
+      "anchor_below_0p76_rescued_by_gallery": 0
+    }
+  }
+}
