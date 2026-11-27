@@ -1,0 +1,294 @@
+{
+  "all_passed": false,
+  "captures": [
+    {
+      "name": "holdout_run1",
+      "label_source": "segmentation",
+      "capture": "evaluation/results/runs/tracking_3_people_20261125T045424Z",
+      "camera_frames": 4106,
+      "reason_matches": 4106,
+      "reason_match_rate": 1.0,
+      "reason_mismatches_sample": [],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 705,
+          "replay": 705,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "wrong": {
+          "runtime": 860,
+          "replay": 860,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": true,
+      "reason_gate_ge_99pct": true,
+      "passed": true
+    },
+    {
+      "name": "holdout_run2",
+      "label_source": "segmentation",
+      "capture": "evaluation/results/runs/tracking_3_people_20261127T013012Z",
+      "camera_frames": 4385,
+      "reason_matches": 4385,
+      "reason_match_rate": 1.0,
+      "reason_mismatches_sample": [],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 387,
+          "replay": 387,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "wrong": {
+          "runtime": 843,
+          "replay": 843,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": true,
+      "reason_gate_ge_99pct": true,
+      "passed": true
+    },
+    {
+      "name": "holdout_run3",
+      "label_source": "segmentation",
+      "capture": "evaluation/results/runs/tracking_3_people_20261127T013457Z",
+      "camera_frames": 4125,
+      "reason_matches": 4125,
+      "reason_match_rate": 1.0,
+      "reason_mismatches_sample": [],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 834,
+          "replay": 834,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "wrong": {
+          "runtime": 535,
+          "replay": 535,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": true,
+      "reason_gate_ge_99pct": true,
+      "passed": true
+    },
+    {
+      "name": "color_a6",
+      "label_source": "hsv",
+      "capture": "evaluation/results/runs/tracking_3_people_20261125T015148Z",
+      "camera_frames": 4885,
+      "reason_matches": 4885,
+      "reason_match_rate": 1.0,
+      "reason_mismatches_sample": [],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 1295,
+          "replay": 1295,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "wrong": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": true,
+      "reason_gate_ge_99pct": true,
+      "passed": true
+    },
+    {
+      "name": "color_r3",
+      "label_source": "hsv",
+      "capture": "evaluation/results/runs/tracking_3_people_20261125T022152Z",
+      "camera_frames": 4824,
+      "reason_matches": 4824,
+      "reason_match_rate": 1.0,
+      "reason_mismatches_sample": [],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 1356,
+          "replay": 1356,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "wrong": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": true,
+      "reason_gate_ge_99pct": true,
+      "passed": true
+    },
+    {
+      "name": "color_b6p1",
+      "label_source": "both",
+      "capture": "evaluation/results/runs/tracking_3_people_20261125T033438Z",
+      "camera_frames": 4415,
+      "reason_matches": 4399,
+      "reason_match_rate": 0.996376,
+      "reason_mismatches_sample": [
+        {
+          "frame_idx": 536,
+          "source_time": 57.568,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 537,
+          "source_time": 57.6,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 538,
+          "source_time": 57.668,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 539,
+          "source_time": 57.7,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 540,
+          "source_time": 57.736,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 541,
+          "source_time": 57.8,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 542,
+          "source_time": 57.836,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 543,
+          "source_time": 57.868,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 544,
+          "source_time": 57.9,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 545,
+          "source_time": 57.936,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 546,
+          "source_time": 57.968,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 547,
+          "source_time": 58.0,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "no_candidate_passes_gates"
+        },
+        {
+          "frame_idx": 548,
+          "source_time": 58.036,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "pending_reacquisition_confirmation"
+        },
+        {
+          "frame_idx": 549,
+          "source_time": 58.1,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "pending_reacquisition_confirmation"
+        },
+        {
+          "frame_idx": 550,
+          "source_time": 58.136,
+          "runtime_reason": "accepted_continuation_or_reassociation",
+          "replay_reason": "reacquired_enrolled_identity"
+        },
+        {
+          "frame_idx": 786,
+          "source_time": 70.036,
+          "runtime_reason": "reacquisition_gates",
+          "replay_reason": "pending_reacquisition_confirmation"
+        }
+      ],
+      "counts_vs_runtime": {
+        "A": {
+          "runtime": 1174,
+          "replay": 1160,
+          "abs_diff": 14,
+          "rel_diff": 0.011925
+        },
+        "wrong": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        },
+        "unknown": {
+          "runtime": 0,
+          "replay": 0,
+          "abs_diff": 0,
+          "rel_diff": 0.0
+        }
+      },
+      "count_gate_le_1pct": false,
+      "reason_gate_ge_99pct": true,
+      "passed": false
+    }
+  ]
+}
