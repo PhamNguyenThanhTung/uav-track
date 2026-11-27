@@ -112,6 +112,7 @@ Branch `codex/verified-uavtrack-2026-11-17`, HEAD `c11deb1`. Working tree có **
   - `value` (chỉ khác độ sáng): 383 wrong.
   - Contract ghi phạm vi đã chứng minh là các áo khác nhau khoảng 110–120° hue (cảnh B5), và ghi rằng chỉ khác độ sáng là không đủ.
   - **B7 được mở trong phạm vi đó.** Phạm vi màu là giả định vận hành của B7, cùng với failsafe mất target. Hỗ trợ cảnh trang phục giống hoặc gần giống chưa có.
+  - **Bước kế:** B7, `MotionArbiter`. Plan cho agent thực hiện: [b7-motion-arbiter-plan.md](b7-motion-arbiter-plan.md). Trạng thái: PLAN, chưa triển khai.
 
 ---
 
