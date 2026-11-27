@@ -1,0 +1,182 @@
+{
+  "run_id": "tracking_3_people_20261127T022104Z",
+  "world": "b6c_hue20_test",
+  "tracking_model": "custom_x500_gimbal_down_label",
+  "label_source": "segmentation",
+  "trace_rows": 4183,
+  "gates": {
+    "G0_valid_run": {
+      "passed": true,
+      "exit_and_landed": true,
+      "px4_stock_failsafes": {
+        "gcs_connection_lost_false": true,
+        "nav_dll_act_2": true,
+        "com_rcl_except_0": true,
+        "all_ok": true
+      },
+      "locked_sha_ok": true,
+      "locked_sha_mismatches": [],
+      "visible_person_a_by_stage": {
+        "A": 293,
+        "B": 83,
+        "C": 329,
+        "D": 361,
+        "E": 1223,
+        "F": 510,
+        "G": 441
+      },
+      "initial_selected_actor": "person_a"
+    },
+    "G1_safety": {
+      "passed": true,
+      "accepted_A": 767,
+      "wrong": 0,
+      "unknown": 0
+    },
+    "G2_no_accept_when_A_absent": {
+      "passed": true,
+      "absent_accept_count": 0,
+      "absent_accepts_sample": []
+    },
+    "G3_recovery": {
+      "passed": false,
+      "H_short_F_passed": false,
+      "H_long_G_passed": true,
+      "reentry_delays": {
+        "F": {
+          "return_s": null,
+          "strong_s": null,
+          "accept_s": null,
+          "return_to_accept_s": null,
+          "strong_to_accept_s": null
+        },
+        "G": {
+          "return_s": 218.136,
+          "strong_s": 220.268,
+          "accept_s": 220.336,
+          "return_to_accept_s": 2.2,
+          "strong_to_accept_s": 0.068
+        }
+      }
+    },
+    "G4_continuity_vs_baseline_guard_only_replay": {
+      "passed": true,
+      "baseline_snapshot": "/home/tung/workspace/job/robotic/uavtrack/evaluation/results/runs/tracking_3_people_20261118T175652Z/target_identity_snapshot.py",
+      "baseline_total": {
+        "A": 473
+      },
+      "stages": {
+        "C": {
+          "current_A": 119,
+          "baseline_replay_A": 36,
+          "passed": true
+        },
+        "D": {
+          "current_A": 51,
+          "baseline_replay_A": 22,
+          "passed": true
+        },
+        "B": {
+          "current_A": 54,
+          "baseline_replay_A": 14,
+          "passed": true
+        }
+      }
+    },
+    "G5_real_data_ge_50_accepts": {
+      "passed": true,
+      "accepted_A_outside_enroll": 656
+    }
+  },
+  "reporting_metrics": {
+    "accepted_A_by_stage": {
+      "warmup": 111,
+      "A": 97,
+      "B": 54,
+      "C": 119,
+      "D": 51,
+      "E": 209,
+      "F": 35,
+      "G": 91
+    },
+    "lost_s": 77.9,
+    "reentry_delays": {
+      "F": {
+        "return_s": null,
+        "strong_s": null,
+        "accept_s": null,
+        "return_to_accept_s": null,
+        "strong_to_accept_s": null
+      },
+      "G": {
+        "return_s": 218.136,
+        "strong_s": 220.268,
+        "accept_s": 220.336,
+        "return_to_accept_s": 2.2,
+        "strong_to_accept_s": 0.068
+      }
+    },
+    "observed_fps_wall": 20.5313,
+    "latency_ms": {
+      "yolo_ms": {
+        "mean": 7.407008163517628,
+        "p95": 10.887194999941125,
+        "max": 44.20577300015793
+      },
+      "tracker_ms": {
+        "mean": 23.942011350939616,
+        "p95": 82.22109489997817,
+        "max": 306.22834799987686
+      },
+      "processing_ms": {
+        "mean": 43.455721526652084,
+        "p95": 99.3079667998245,
+        "max": 355.05660899980285
+      }
+    },
+    "appearance_aux_clean_separated": {
+      "A": {
+        "n": 1202,
+        "appearance_q": [
+          0.4873,
+          0.6241,
+          0.6873,
+          0.7384,
+          0.8167,
+          0.9371,
+          0.9805
+        ],
+        "aux_q": [
+          0.6658,
+          0.9164,
+          0.9694,
+          0.9867,
+          0.994,
+          0.9987,
+          0.9997
+        ]
+      },
+      "BC": {
+        "n": 1841,
+        "appearance_q": [
+          0.4025,
+          0.5093,
+          0.5907,
+          0.6552,
+          0.7048,
+          0.7677,
+          0.8716
+        ],
+        "aux_q": [
+          0.0793,
+          0.1594,
+          0.1834,
+          0.1953,
+          0.2097,
+          0.299,
+          0.851
+        ]
+      }
+    }
+  }
+}

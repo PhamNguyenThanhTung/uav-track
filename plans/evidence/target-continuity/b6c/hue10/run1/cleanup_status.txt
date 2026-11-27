@@ -1,0 +1,12 @@
+landed=true
+land_command_exit=0
+land_request_epoch_us=1795747092240965
+telemetry_checked_at_us=1795747145991965
+telemetry_landed=true
+arming_state=1
+local_z_m=0.02685794234275818
+land_timestamp_us=1795747145545557
+status_timestamp_us=1795747144757557
+position_timestamp_us=1795747144633557
+observer_exit=0
+exit_status=0
