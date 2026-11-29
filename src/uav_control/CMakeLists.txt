@@ -9,6 +9,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rcl_interfaces REQUIRED)
 find_package(px4_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
 
 add_executable(altitude_control src/altitude_control.cpp)
 target_include_directories(altitude_control PUBLIC
@@ -19,6 +20,7 @@ ament_target_dependencies(altitude_control
   rclcpp
   rcl_interfaces
   px4_msgs
+  geometry_msgs
 )
 
 install(TARGETS
@@ -41,6 +43,7 @@ if(BUILD_TESTING)
       rclcpp
       rcl_interfaces
       px4_msgs
+      geometry_msgs
     )
   endif()
 endif()

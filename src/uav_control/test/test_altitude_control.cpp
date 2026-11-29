@@ -516,4 +516,154 @@ TEST_F(AltitudeControlTest, NoRuntimeReferenceMutation)
   EXPECT_NEAR(node->hold_yaw(), 1.6733, 1e-5);
 }
 
+// ---- B7 follow input -------------------------------------------------------------------------
+
+using Clock = std::chrono::steady_clock;
+
+std::shared_ptr<AltitudeControlNode> make_follow_node(bool enabled, double altitude = 3.0)
+{
+  rclcpp::NodeOptions opts;
+  opts.parameter_overrides({
+      rclcpp::Parameter("target_altitude_m", altitude),
+      rclcpp::Parameter("hold_reference_x_m", 0.0),
+      rclcpp::Parameter("hold_reference_y_m", 0.0),
+      rclcpp::Parameter("hold_reference_yaw_rad", 1.6733),
+      rclcpp::Parameter("enable_follow_input", enabled)
+  });
+  return std::make_shared<AltitudeControlNode>(opts);
+}
+
+geometry_msgs::msg::PointStamped make_sp(double x, double y, int64_t stamp_ns = 1000)
+{
+  geometry_msgs::msg::PointStamped m;
+  m.header.frame_id = "px4_local_ned";
+  m.header.stamp = rclcpp::Time(stamp_ns, RCL_ROS_TIME);
+  m.point.x = x;
+  m.point.y = y;
+  m.point.z = std::numeric_limits<double>::quiet_NaN();
+  return m;
+}
+
+px4_msgs::msg::VehicleLocalPosition airborne_msg()
+{
+  auto msg = make_valid_ground_msg();
+  msg.z = -3.0f;
+  msg.heading_good_for_control = true;
+  return msg;
+}
+
+TEST_F(AltitudeControlTest, FollowDefaultOffIgnoresInputAndKeepsHold)
+{
+  auto node = make_follow_node(false);
+  publish_and_spin(node, airborne_msg());
+  EXPECT_FALSE(node->follow_enabled());
+  EXPECT_FALSE(node->handle_follow_setpoint(make_sp(1.0, 1.0), Clock::now()));
+  node->update_follow_command(Clock::now());
+  node->update_follow_command(Clock::now() + std::chrono::seconds(1));
+  EXPECT_DOUBLE_EQ(node->cmd_x(), node->hold_x());
+  EXPECT_DOUBLE_EQ(node->cmd_y(), node->hold_y());
+}
+
+TEST_F(AltitudeControlTest, FollowParametersAreInitOnlyAndValidated)
+{
+  auto node = make_follow_node(true);
+  EXPECT_FALSE(node->set_parameter(rclcpp::Parameter("enable_follow_input", false)).successful);
+  EXPECT_FALSE(node->set_parameter(rclcpp::Parameter("follow_max_speed_mps", 5.0)).successful);
+  rclcpp::NodeOptions bad;
+  bad.parameter_overrides({rclcpp::Parameter("follow_geofence_m", -1.0)});
+  EXPECT_THROW(std::make_shared<AltitudeControlNode>(bad), std::invalid_argument);
+}
+
+TEST_F(AltitudeControlTest, FollowRejectsBadSetpoints)
+{
+  auto node = make_follow_node(true);
+  publish_and_spin(node, airborne_msg());
+  const auto t = Clock::now();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_FALSE(node->handle_follow_setpoint(make_sp(nan, 0.0), t));
+  EXPECT_FALSE(node->handle_follow_setpoint(
+      make_sp(0.0, std::numeric_limits<double>::infinity()), t));
+  auto wrong_frame = make_sp(1.0, 0.0);
+  wrong_frame.header.frame_id = "map";
+  EXPECT_FALSE(node->handle_follow_setpoint(wrong_frame, t));
+  EXPECT_FALSE(node->handle_follow_setpoint(make_sp(8.5, 0.0), t));   // outside 8 m geofence
+  EXPECT_TRUE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 2000), t));
+  EXPECT_FALSE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 1999), t));  // stamp regress
+  EXPECT_TRUE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 2000), t));   // equal stamp ok
+}
+
+TEST_F(AltitudeControlTest, FollowSpeedLimitedAndConvergesWithoutOvershoot)
+{
+  auto node = make_follow_node(true);
+  publish_and_spin(node, airborne_msg());
+  auto t = Clock::now();
+  node->update_follow_command(t);  // no setpoint yet: only sets the tick baseline
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(3.0, 0.0), t));
+  for (int i = 1; i <= 10; ++i) {
+    node->update_follow_command(t + std::chrono::milliseconds(40 * i));
+    EXPECT_NEAR(node->cmd_x(), 0.02 * i, 1e-6);  // 0.5 m/s * 0.04 s per tick
+    EXPECT_DOUBLE_EQ(node->cmd_y(), 0.0);
+  }
+  // Large dt is clamped to 0.2 s, so exactly 0.1 m per call at 0.5 m/s.
+  const double before = node->cmd_x();
+  const auto later = Clock::now() + std::chrono::seconds(10);
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(3.0, 0.0, 3000), later));
+  node->update_follow_command(later);
+  EXPECT_NEAR(node->cmd_x() - before, 0.1, 1e-9);
+}
+
+TEST_F(AltitudeControlTest, FollowStaleSetpointHoldsLastCommand)
+{
+  auto node = make_follow_node(true);
+  publish_and_spin(node, airborne_msg());
+  const auto t = Clock::now();
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(3.0, 0.0), t));
+  node->update_follow_command(t);
+  node->update_follow_command(t + std::chrono::milliseconds(200));
+  const double held = node->cmd_x();
+  EXPECT_GT(held, 0.0);
+  // 0.6 s after receipt (> follow_timeout_s 0.5): no more motion, no return to hold.
+  node->update_follow_command(t + std::chrono::milliseconds(600));
+  node->update_follow_command(t + std::chrono::milliseconds(800));
+  EXPECT_DOUBLE_EQ(node->cmd_x(), held);
+}
+
+TEST_F(AltitudeControlTest, FollowDoesNotMoveBeforeTakeoff)
+{
+  auto node = make_follow_node(true);
+  publish_and_spin(node, make_valid_ground_msg());  // z = -0.05, on the ground
+  ASSERT_FALSE(node->has_taken_off());
+  const auto t = Clock::now();
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(3.0, 0.0), t));
+  node->update_follow_command(t);
+  node->update_follow_command(t + std::chrono::milliseconds(100));
+  EXPECT_DOUBLE_EQ(node->cmd_x(), node->hold_x());
+}
+
+TEST_F(AltitudeControlTest, FollowIgnoredWhileLanding)
+{
+  auto node = make_follow_node(true, 0.0);  // target altitude 0 = land request
+  publish_and_spin(node, airborne_msg());
+  const auto t = Clock::now();
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(3.0, 0.0), t));
+  node->update_follow_command(t);
+  node->update_follow_command(t + std::chrono::milliseconds(100));
+  EXPECT_DOUBLE_EQ(node->cmd_x(), node->hold_x());
+}
+
+TEST_F(AltitudeControlTest, FollowCommandStaysInsideGeofence)
+{
+  auto node = make_follow_node(true);
+  publish_and_spin(node, airborne_msg());
+  auto t = Clock::now();
+  ASSERT_TRUE(node->handle_follow_setpoint(make_sp(5.6, 5.6), t));  // |.| = 7.92 m
+  node->update_follow_command(t);
+  for (int i = 1; i <= 400; ++i) {
+    const auto now = t + std::chrono::milliseconds(100 * i);
+    node->handle_follow_setpoint(make_sp(5.6, 5.6, 1000 + i), Clock::now());
+    node->update_follow_command(now);
+    EXPECT_LE(std::hypot(node->cmd_x(), node->cmd_y()), 8.0);
+  }
+}
+
 }  // namespace

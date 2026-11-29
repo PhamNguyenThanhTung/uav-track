@@ -34,6 +34,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rcl_interfaces/msg/set_parameters_result.hpp>
 
+#include <geometry_msgs/msg/point_stamped.hpp>
 #include <px4_msgs/msg/offboard_control_mode.hpp>
 #include <px4_msgs/msg/trajectory_setpoint.hpp>
 #include <px4_msgs/msg/vehicle_command.hpp>
@@ -80,11 +81,30 @@ public:
     this->declare_parameter<double>("hold_reference_yaw_rad",
       std::numeric_limits<double>::quiet_NaN());
 
+    // Optional follow input (B7). Disabled by default; initialization-only.
+    this->declare_parameter<bool>("enable_follow_input", false);
+    this->declare_parameter<double>("follow_timeout_s", 0.5);
+    this->declare_parameter<double>("follow_max_speed_mps", 0.5);
+    this->declare_parameter<double>("follow_geofence_m", 8.0);
+
     target_altitude_m_ = this->get_parameter("target_altitude_m").as_double();
     publish_rate_hz_ = this->get_parameter("publish_rate_hz").as_double();
     hold_reference_x_m_ = this->get_parameter("hold_reference_x_m").as_double();
     hold_reference_y_m_ = this->get_parameter("hold_reference_y_m").as_double();
     hold_reference_yaw_rad_ = this->get_parameter("hold_reference_yaw_rad").as_double();
+
+    follow_enabled_ = this->get_parameter("enable_follow_input").as_bool();
+    follow_timeout_s_ = this->get_parameter("follow_timeout_s").as_double();
+    follow_max_speed_mps_ = this->get_parameter("follow_max_speed_mps").as_double();
+    follow_geofence_m_ = this->get_parameter("follow_geofence_m").as_double();
+    for (const double v : {follow_timeout_s_, follow_max_speed_mps_, follow_geofence_m_}) {
+      if (!std::isfinite(v) || v <= 0.0) {
+        RCLCPP_FATAL(this->get_logger(),
+                     "follow_timeout_s, follow_max_speed_mps and follow_geofence_m must be "
+                     "finite and positive.");
+        throw std::invalid_argument("invalid follow parameter");
+      }
+    }
 
     std::string alt_reason;
     if (!is_target_altitude_valid(target_altitude_m_, &alt_reason)) {
@@ -124,6 +144,14 @@ public:
             result.reason =
             "hold_reference parameters are initialization-only and "
             "cannot be modified dynamically";
+            return result;
+          }
+
+          if (name == "enable_follow_input" || name == "follow_timeout_s" ||
+          name == "follow_max_speed_mps" || name == "follow_geofence_m")
+          {
+            result.successful = false;
+            result.reason = "follow parameters are initialization-only";
             return result;
           }
 
@@ -193,6 +221,27 @@ public:
       "/fmu/out/vehicle_local_position", sub_qos,
       std::bind(&AltitudeControlNode::local_position_callback, this, std::placeholders::_1));
 
+    if (follow_enabled_) {
+      rclcpp::QoS follow_qos(1);
+      follow_qos.reliable();
+      follow_qos.durability_volatile();
+      follow_sub_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
+        "/motion_arbiter/follow_setpoint", follow_qos,
+        [this](const geometry_msgs::msg::PointStamped::SharedPtr msg) {
+          if (msg) {
+            handle_follow_setpoint(*msg, std::chrono::steady_clock::now());
+          }
+        });
+      rclcpp::QoS applied_qos(10);
+      applied_qos.reliable();
+      applied_qos.durability_volatile();
+      applied_xy_pub_ = this->create_publisher<geometry_msgs::msg::PointStamped>(
+        "/altitude_control/applied_xy", applied_qos);
+      RCLCPP_INFO(this->get_logger(),
+                  "Follow input ENABLED: timeout %.2f s, max speed %.2f m/s, geofence %.2f m",
+                  follow_timeout_s_, follow_max_speed_mps_, follow_geofence_m_);
+    }
+
     // Control loop timer
     timer_ = this->create_wall_timer(
       timer_period_from_rate(publish_rate_hz_),
@@ -224,6 +273,91 @@ public:
     }
     auto now = std::chrono::steady_clock::now();
     return (now - last_position_rx_time_) <= TELEMETRY_FRESHNESS_TIMEOUT;
+  }
+
+  bool follow_enabled() const
+  {
+    return follow_enabled_;
+  }
+
+  double cmd_x() const
+  {
+    return follow_enabled_ ? cmd_x_ : hold_x_;
+  }
+
+  double cmd_y() const
+  {
+    return follow_enabled_ ? cmd_y_ : hold_y_;
+  }
+
+  // Accepts a follow setpoint if it is well-formed and inside the geofence around the hold
+  // reference. Receipt time is recorded on the steady clock (this node runs on wall time).
+  bool handle_follow_setpoint(
+    const geometry_msgs::msg::PointStamped & msg,
+    std::chrono::steady_clock::time_point rx_time)
+  {
+    if (!follow_enabled_ || !position_locked_) {
+      return false;
+    }
+    if (msg.header.frame_id != "px4_local_ned" || !std::isfinite(msg.point.x) ||
+      !std::isfinite(msg.point.y))
+    {
+      follow_warn("follow setpoint rejected: bad frame_id or non-finite value");
+      return false;
+    }
+    const int64_t stamp_ns = rclcpp::Time(msg.header.stamp).nanoseconds();
+    if (have_follow_setpoint_ && stamp_ns < last_follow_stamp_ns_) {
+      follow_warn("follow setpoint rejected: stamp went backwards");
+      return false;
+    }
+    if (std::hypot(msg.point.x - hold_x_, msg.point.y - hold_y_) > follow_geofence_m_) {
+      follow_warn("follow setpoint rejected: outside geofence");
+      return false;
+    }
+    follow_goal_x_ = msg.point.x;
+    follow_goal_y_ = msg.point.y;
+    last_follow_stamp_ns_ = stamp_ns;
+    last_follow_rx_time_ = rx_time;
+    have_follow_setpoint_ = true;
+    return true;
+  }
+
+  // Moves the commanded XY toward the latest valid follow setpoint, or holds it.
+  void update_follow_command(std::chrono::steady_clock::time_point now)
+  {
+    if (!follow_enabled_ || !position_locked_) {
+      return;
+    }
+    if (!follow_cmd_initialized_) {
+      cmd_x_ = hold_x_;
+      cmd_y_ = hold_y_;
+      follow_cmd_initialized_ = true;
+    }
+    double dt = 0.0;
+    if (last_follow_tick_) {
+      dt = std::chrono::duration<double>(now - *last_follow_tick_).count();
+    }
+    last_follow_tick_ = now;
+    dt = std::clamp(dt, 0.0, 0.2);
+
+    const bool active =
+      has_taken_off_ && is_telemetry_fresh() && target_altitude_m_ > 0.0 &&
+      have_follow_setpoint_ &&
+      std::chrono::duration<double>(now - last_follow_rx_time_).count() <= follow_timeout_s_;
+    if (!active) {
+      return;
+    }
+    const double dx = follow_goal_x_ - cmd_x_;
+    const double dy = follow_goal_y_ - cmd_y_;
+    const double dist = std::hypot(dx, dy);
+    const double max_step = follow_max_speed_mps_ * dt;
+    if (dist <= max_step) {
+      cmd_x_ = follow_goal_x_;
+      cmd_y_ = follow_goal_y_;
+    } else if (dist > 0.0) {
+      cmd_x_ += dx / dist * max_step;
+      cmd_y_ += dy / dist * max_step;
+    }
   }
 
   bool is_position_locked() const
@@ -446,6 +580,8 @@ private:
       offboard_warmup_started_ = control_cycle_time;
     }
 
+    update_follow_command(control_cycle_time);
+
     // 1. OffboardControlMode and TrajectorySetpoint must be published continuously
     publish_offboard_control_mode();
     publish_trajectory_setpoint();
@@ -499,14 +635,29 @@ private:
 
     // NED frame:
     // x = north, y = east, z = down (negative altitude)
-    msg.position[0] = static_cast<float>(hold_x_);
-    msg.position[1] = static_cast<float>(hold_y_);
+    msg.position[0] = static_cast<float>(cmd_x());
+    msg.position[1] = static_cast<float>(cmd_y());
     msg.position[2] = static_cast<float>(-target_altitude_m_);
 
     // Maintain initial heading
     msg.yaw = static_cast<float>(hold_yaw_);
 
     trajectory_setpoint_pub_->publish(msg);
+
+    if (applied_xy_pub_) {
+      geometry_msgs::msg::PointStamped applied;
+      applied.header.stamp = this->get_clock()->now();
+      applied.header.frame_id = "px4_local_ned";
+      applied.point.x = cmd_x();
+      applied.point.y = cmd_y();
+      applied.point.z = -target_altitude_m_;
+      applied_xy_pub_->publish(applied);
+    }
+  }
+
+  void follow_warn(const char * text)
+  {
+    RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "%s", text);
   }
 
   void set_offboard_mode()
@@ -546,6 +697,23 @@ private:
   double hold_reference_y_m_{std::numeric_limits<double>::quiet_NaN()};
   double hold_reference_yaw_rad_{std::numeric_limits<double>::quiet_NaN()};
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
+
+  // Optional follow input (B7), default off.
+  bool follow_enabled_{false};
+  double follow_timeout_s_{0.5};
+  double follow_max_speed_mps_{0.5};
+  double follow_geofence_m_{8.0};
+  bool have_follow_setpoint_{false};
+  bool follow_cmd_initialized_{false};
+  double follow_goal_x_{0.0};
+  double follow_goal_y_{0.0};
+  double cmd_x_{0.0};
+  double cmd_y_{0.0};
+  int64_t last_follow_stamp_ns_{0};
+  std::chrono::steady_clock::time_point last_follow_rx_time_{};
+  std::optional<std::chrono::steady_clock::time_point> last_follow_tick_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr follow_sub_;
+  rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr applied_xy_pub_;
 
   // Reference hold positions
   bool position_locked_{false};
