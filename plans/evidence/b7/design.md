@@ -1,0 +1,411 @@
+# B7 P1: thiết kế khoá cho `MotionArbiter`
+
+Ngày 2026-11-29. Trạng thái: **ĐỀ XUẤT, chờ Claude review.** Chưa có code. Sau khi được duyệt và commit, file này là lock cho P2–P6. Gate ở §9 không được đổi sau khi khoá.
+
+Nguồn:
+
+- [b7-motion-arbiter-plan.md](../../b7-motion-arbiter-plan.md), viết tắt "plan".
+- Kết quả P0: [p0/README.md](p0/README.md) và [p0/p0_metrics.json](p0/p0_metrics.json).
+- Review P0: [p0/review.md](p0/review.md), gồm 6 lưu ý bắt buộc.
+- Hợp đồng hệ thống: [docs/system_contract.md](../../../docs/system_contract.md).
+
+Đơn vị: m, s, rad. Frame vị trí: PX4 local NED, gọi tắt là `px4_local_ned`. Thời gian: sim time (`use_sim_time=true`), trừ khi ghi rõ là wall/steady.
+
+---
+
+## 1. Tóm tắt quyết định và sai lệch so với plan
+
+| # | Quyết định | So với plan | Lý do |
+|---|---|---|---|
+| D1 | Chiếu điểm giữa cạnh dưới bbox xuống mặt phẳng `z_ned = ground_z_ned_m = +0,24` | Như plan §3.2 / P0 | P0: median 0,215 m, p95 0,487 m ở 3–8 m |
+| D2 | Lệnh gimbal lưu theo thời điểm nhận (sim). Detection nhận lúc `r_det` thì tra lệnh nội suy tại `r_det − 0,15 s` | Như đề xuất review P0 lưu ý 3 | Perception publish lệnh gimbal ngay trước detection trong cùng callback (`perception_node.py`, bước 5 rồi 6). P0 cho thấy lag 0,10–0,20 s vẫn đạt gate (p95 ≤ 0,62 m), nên chịu được dao động độ trễ xử lý |
+| D3 | **Thêm** roll/pitch thân từ `/fmu/out/vehicle_attitude`. Heading lấy từ `vehicle_local_position` | **Bổ sung** | Gimbal không tự ổn định, góc khớp tính theo thân UAV. Theo chuỗi P0, nghiêng 3° (roll hoặc pitch) ở 4 m làm lệch khoảng 0,5 m. P0 không thấy vì UAV gần như chỉ hover. Kiểm bằng gate M6 mới |
+| D4 | Luật điều khiển: hướng từ UAV tới target, **kẹp vào vùng yaw đã kiểm** (§4.3) | **Đổi** plan §3.3, vốn chỉ đặt UAV xuyên tâm theo hướng hiện tại | Với luật xuyên tâm, khi target đi ngang, gimbal yaw trôi ra khỏi vùng −2,14…−0,98 rad và arbiter phải `HOLD` (§3.5). Kẹp hướng thì UAV dời ngang để giữ target trong vùng đã kiểm. Nếu hướng đã nằm trong vùng thì hai luật cho cùng kết quả |
+| D5 | `HOLD` giữ nguyên **setpoint đã gửi gần nhất**, không lấy vị trí UAV thực | **Đổi** plan §3.4 ("vị trí UAV lúc vào HOLD") | Không tạo bước nhảy setpoint ngược chiều. UAV chỉ trôi thêm đúng phần trễ bám của PX4, và M3 (≤ 1,0 m) đo phần này |
+| D6 | Stamp của `follow_setpoint` là sim time lúc publish. Stamp ảnh nguồn nằm trong status/CSV | **Đổi** plan P1 ("stamp ảnh nguồn") | Arbiter publish heartbeat 20 Hz ở mọi state đã enable. Nếu dùng stamp nguồn thì stamp sẽ lùi khi chuyển `HOLD → FOLLOWING`. `altitude_control` cần stamp không giảm |
+| D7 | `altitude_control` xét follow setpoint stale theo **thời điểm nhận, steady clock**. Slew tính theo steady clock | **Đổi** plan P2 ("tuổi theo ROS time") | `altitude_control` hiện chạy wall clock (không có `use_sim_time`, `create_wall_timer`, freshness bằng `steady_clock`). Đổi clock của node ghi PX4 duy nhất là rủi ro lớn hơn. Sim-time freshness của phép đo đã do arbiter kiểm. RTF đo được khoảng 1,0, và G0 yêu cầu RTF ≥ 0,9 |
+| D8 | Vùng yaw: phương án 1 (`HOLD` khi ra ngoài vùng) | Như đề xuất plan §3.5 | Không mở rộng vùng đã kiểm |
+| D9 | Tốc độ actor A trong world B7 ≤ 0,4 m/s ở các đoạn cần bám | **Ràng buộc mới** cho P4 | `v_max` là 0,5 m/s. Actor ở world hiện có đi tới 0,87–1,32 m/s, UAV sẽ không theo kịp |
+
+Lý do cho D3: P0 bỏ qua roll/pitch thân (`project_bbox_ned(..., roll_ned=0, pitch_ned=0)`) và vẫn đạt gate, vì các capture chỉ có hover và lateral 0,06 m/s. Khi bám ở 0,5 m/s, lúc tăng tốc UAV nghiêng vài độ. Thêm attitude không làm xấu kết quả lúc hover, vì góc nghiêng khi đó gần 0.
+
+---
+
+## 2. Kiến trúc
+
+```text
+/yolo/detections ───────────────────┐
+/custom_x500/gimbal/{yaw,pitch}_cmd ─┤
+/fmu/out/vehicle_local_position_v1 ──┼─> motion_arbiter ──> /motion_arbiter/follow_setpoint ──> altitude_control ──> /fmu/in/*
+/fmu/out/vehicle_attitude ───────────┤        │              (hoặc /motion_arbiter/shadow_setpoint)
+/custom_x500/camera/camera_info ─────┘        └──> /motion_arbiter/status
+```
+
+- `altitude_control` vẫn là node duy nhất ghi `/fmu/in/*`, như plan §3.1.
+- Package mới `src/uav_follow` (ament_python):
+  - `uav_follow/geometry.py`: phép chiếu. Bản production của chuỗi động học trong `plans/evidence/b7/p0/geometry.py`. P3 phải có test khớp số với bản P0.
+  - `uav_follow/arbiter_core.py`: logic thuần, không import `rclpy`.
+  - `uav_follow/motion_arbiter_node.py`: chỉ nối ROS với core.
+- Perception không đổi. Nó không ra lệnh thân UAV (contract §5.1).
+
+---
+
+## 3. Interface
+
+### 3.1 Topic
+
+| Topic | Kiểu | Hướng | QoS | Ghi chú |
+|---|---|---|---|---|
+| `/yolo/detections` | `vision_msgs/msg/Detection2DArray` | vào arbiter | RELIABLE, VOLATILE, KEEP_LAST 10 | Khớp publisher. Mảng có đúng 0 hoặc 1 phần tử. Nhiều hơn 1 phần tử là input không hợp lệ |
+| `/custom_x500/gimbal/yaw_cmd` | `std_msgs/msg/Float64` | vào | RELIABLE, VOLATILE, KEEP_LAST 50 | Không có stamp. Lưu theo thời điểm nhận (sim) |
+| `/custom_x500/gimbal/pitch_cmd` | `std_msgs/msg/Float64` | vào | RELIABLE, VOLATILE, KEEP_LAST 50 | Như trên |
+| `/fmu/out/vehicle_local_position_v1` (và `/fmu/out/vehicle_local_position` để dự phòng) | `px4_msgs/msg/VehicleLocalPosition` | vào | BEST_EFFORT, TRANSIENT_LOCAL, KEEP_LAST 10 | Như `altitude_control`. Dùng `x, y, z, heading, xy_valid, z_valid, heading_good_for_control` |
+| `/fmu/out/vehicle_attitude` | `px4_msgs/msg/VehicleAttitude` | vào | BEST_EFFORT, TRANSIENT_LOCAL, KEEP_LAST 10 | `MESSAGE_VERSION = 0`, nên không có hậu tố `_v1`. Lấy roll/pitch từ `q` (FRD→NED). **P4 dry run phải kiểm bằng `ros2 topic info -v` rằng topic có mặt và QoS tương thích** |
+| `/custom_x500/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | vào | BEST_EFFORT, VOLATILE, KEEP_LAST 1 | Kiểm intrinsics một lần trước enable (§3.3) |
+| `/motion_arbiter/follow_setpoint` | `geometry_msgs/msg/PointStamped` | arbiter → `altitude_control` | RELIABLE, VOLATILE, KEEP_LAST 1 | `frame_id = px4_local_ned`. `x, y` là N, E. `z = NaN` và bị bỏ qua. Stamp theo D6. Chỉ publish khi `output_mode = follow` |
+| `/motion_arbiter/shadow_setpoint` | như trên | arbiter → (log) | như trên | Chỉ publish khi `output_mode = shadow`. Không node nào điều khiển theo topic này |
+| `/motion_arbiter/status` | `std_msgs/msg/String` (JSON) | arbiter → | RELIABLE, VOLATILE, KEEP_LAST 10 | 10 Hz cộng mỗi lần đổi state. Trường ở §3.4 |
+| `/altitude_control/applied_xy` | `geometry_msgs/msg/PointStamped` | `altitude_control` → | RELIABLE, VOLATILE, KEEP_LAST 10 | **Mới, chỉ khi `enable_follow_input = true`.** XY đã lệnh tới PX4 sau slew, `z = −target_altitude_m`, stamp theo clock của node (wall). Dùng để chấm F2 và M2 |
+
+`/motion_arbiter/follow_setpoint` và `/motion_arbiter/shadow_setpoint` không bao giờ cùng được publish. Tham số `output_mode` chỉ đặt lúc khởi tạo.
+
+### 3.2 Service
+
+| Service | Kiểu | Hành vi |
+|---|---|---|
+| `/motion_arbiter/enable` | `std_srvs/srv/SetBool` | `true`: `DISABLED → WAIT_TARGET` nếu đủ điều kiện enable (§5.1). Ngược lại trả `success=false` kèm lý do. Gọi khi đang ở `HOLD_LATCHED` thì không có tác dụng, phải disable trước. `false`: mọi state → `DISABLED`, luôn thành công |
+
+### 3.3 Tham số (`motion_arbiter`)
+
+Mọi tham số chỉ đặt lúc khởi tạo. Đổi trong runtime thì bị từ chối, giống hold reference của `altitude_control`.
+
+| Tham số | Giá trị | Nguồn / lý do |
+|---|---:|---|
+| `output_mode` | `shadow` \| `follow` (bắt buộc, không có default) | Runner P4 đặt. Thiếu hoặc sai thì exit lỗi |
+| `geofence_center_x_m`, `geofence_center_y_m` | bắt buộc hữu hạn | Runner truyền đúng `hold_reference_x/y_m` của `altitude_control` (hiện là 0,0) |
+| `geofence_m` | 8,0 | Plan §3.4 |
+| `min_target_distance_m` | 2,5 | Plan §3.4 |
+| `standoff_m` | 4,0 | Pitch khoảng 52° ở độ cao camera 3,08 m, cách giới hạn 70° (tầm khoảng 8,5 m). Vùng P0 3–5 m: n = 103, median 0,19 m, p95 0,42 m |
+| `deadband_m` | 0,5 | Plan §3.3. Lớn hơn median sai số ước lượng 0,2 m |
+| `v_max_mps` | 0,5 | Plan §3.3 |
+| `tick_hz` | 20 | Chu kỳ đánh giá state và publish setpoint. Đủ mịn để S2 đo được 0,1 s |
+| `max_tick_dt_s` | 0,2 | Kẹp `dt` của slew khi timer bị trễ |
+| `gimbal_lag_s` | 0,15 | P0 (median 150 ms, khoảng 140–165 ms). D2 |
+| `gimbal_history_s` | 2,0 | Bộ đệm lệnh gimbal |
+| `ground_z_ned_m` | +0,24 | Review P0 lưu ý 4. `base_link` spawn ở ENU z = 0,24, nên mặt đất ENU z = 0 nằm ở NED z = +0,24 |
+| `fx, fy, cx, cy` | 640, 640, 640, 360 | Contract §1 (HFOV 90°, 1280×720). Kiểm với `camera_info.k`: lệch > 0,5 px thì từ chối enable |
+| `image_width`, `image_height` | 1280, 720 | Như trên |
+| `bottom_edge_margin_px` | 4 | Bbox có `y2 > image_height − 4` coi như bị cắt chân, nên không hợp lệ |
+| `max_estimate_range_m` | 8,0 | Vùng P0 đã đo. Xa hơn thì không hợp lệ |
+| `yaw_valid_min_rad`, `yaw_valid_max_rad` | −2,09, −1,03 | Vùng đã kiểm −2,14…−0,98, thu vào 0,05. Yaw dùng để chiếu phải nằm trong vùng này. D8 |
+| `yaw_control_min_rad`, `yaw_control_max_rad` | −1,99, −1,13 | Thu vào thêm 0,10 để kẹp hướng ở D4. Biên gồm deadband gimbal 25 px (≈ 0,04 rad) và residual lag RMS 0,025 rad |
+| `engage_frames` | 10 | Plan §3.4. Ở 30 FPS là khoảng 0,33 s |
+| `engage_max_gap_s` | 0,15 | Khoảng cách tối đa giữa hai phép đo hợp lệ liên tiếp khi đếm engage. Capture P0: p95 giữa các frame đã xử lý ≤ 0,10 s |
+| `filter_window` | 5 | Median từng trục trên 5 phép đo hợp lệ gần nhất. Một frame sai đơn lẻ không kéo được median |
+| `jump_reject_m` | 1,0 | Max sai số P0 ở 3–8 m là 0,66 m. A đi ≤ 0,4 m/s nên dời ≤ 0,06 m trong 0,15 s. Một ngưỡng nhỏ hơn sẽ loại frame đúng |
+| `jump_reject_persist` | 5 | Bị loại liên tiếp 5 lần thì vào `HOLD` (lý do `jump_reject_persist`) |
+| `loss_timeout_s` | 0,3 | Plan §3.4 |
+| `max_measurement_age_s` | 0,3 | `now − stamp nguồn` của detection. Decision-age p95 đo được 112 ms |
+| `max_future_stamp_s` | 0,1 | Plan §3.4 |
+| `pose_timeout_s` | 0,2 | Tuổi tối đa của pose/attitude theo thời điểm nhận (sim) |
+| `pose_interp_max_gap_s` | 0,1 | Hai mẫu pose kẹp `t_src` phải cách nhau ≤ 0,1 s |
+| `enable_altitude_tol_m`, `target_altitude_m` | 0,3, 3,0 | Điều kiện enable: độ cao `−z` nằm trong 3,0 ± 0,3 |
+| `log_csv_path` | `''` | Rỗng thì không ghi file. Runner đặt đường dẫn trong `${OUT}` |
+
+### 3.4 Status JSON và CSV
+
+Mỗi bản ghi gồm:
+
+- `sim_time`, `state`, `reason`;
+- `last_meas_source_stamp`, `last_meas_receipt_time`, `meas_valid`, `meas_reject_reason`;
+- `est_raw_ned [x, y]`, `est_filtered_ned [x, y]`, `range_m`;
+- `yaw_used`, `pitch_used`, `roll_body`, `pitch_body`, `heading`;
+- `uav_ned [x, y, z]`, `desired_ned [x, y]`, `setpoint_ned [x, y]`;
+- `geofence_clamped`, `min_distance_block`, `engage_count`, `consecutive_rejects`.
+
+CSV ghi một dòng cho mỗi phép đo và một dòng cho mỗi tick. Cột `row_kind` có giá trị `meas` hoặc `tick`.
+
+Các giá trị `reason`:
+
+- `disabled`, `wait_target`, `following`;
+- `loss_timeout`, `pose_stale`, `jump_reject_persist`;
+- `clock_rewind`, `stamp_regress`.
+
+Các giá trị `meas_reject_reason`:
+
+- `none`;
+- `empty`, `multi_detection`, `non_finite`;
+- `stale_meas`, `future_stamp`;
+- `gimbal_unknown`, `yaw_out_of_verified_range`;
+- `pose_unavailable`, `bbox_truncated`;
+- `no_ground_intersection`, `out_of_range`;
+- `jump_reject`.
+
+---
+
+## 4. Ước lượng và điều khiển
+
+### 4.1 Phép chiếu của một detection
+
+Detection có stamp nguồn `t_src`, nhận lúc `r_det` (sim). Các bước:
+
+1. **Kiểm cơ bản.**
+   - Mảng rỗng → `empty`. Mảng có hơn 1 phần tử → `multi_detection`.
+   - Bbox: `x1 = cx − w/2`, `x2 = cx + w/2`, `y2 = cy + h/2`. Mọi giá trị phải hữu hạn và `w, h > 0`, nếu không → `non_finite`.
+   - `now − t_src > max_measurement_age_s` → `stale_meas`. `t_src > now + max_future_stamp_s` → `future_stamp`.
+   - `y2 > image_height − bottom_edge_margin_px` → `bbox_truncated`.
+2. **Góc gimbal** tại `τ = r_det − gimbal_lag_s`, tra riêng cho yaw và pitch.
+   - `τ` nằm giữa hai mẫu: nội suy tuyến tính theo giá trị khớp. **Không wrap góc**, vì khớp yaw có giới hạn ±π và chạy tuyến tính trong không gian khớp.
+   - `τ` sau mẫu cuối: giữ giá trị mẫu cuối. Perception chỉ publish lệnh khi có target, và gimbal hội tụ về lệnh cuối.
+   - `τ` trước mẫu đầu, hoặc bộ đệm rỗng → `gimbal_unknown`.
+   - Yaw nằm ngoài `[yaw_valid_min, yaw_valid_max]` → `yaw_out_of_verified_range`.
+3. **Pose tại `t_src`**, từ lịch sử pose và attitude lưu theo thời điểm nhận (sim).
+   - Nội suy tuyến tính giữa hai mẫu kẹp `t_src`, khi hai mẫu cách nhau ≤ `pose_interp_max_gap_s`.
+   - Heading nội suy theo góc ngắn nhất.
+   - Mẫu không hợp lệ (`xy_valid`, `z_valid`, `heading_good_for_control` sai, hoặc không hữu hạn) không được đưa vào lịch sử.
+   - Không có mẫu kẹp → `pose_unavailable`.
+4. **Chiếu.**
+   - Chuỗi động học như P0 (`gimbal_sensor_pose_in_base_flu`, `R_CAMERA_TO_SENSOR = rpy(π, π/2, 0)`, các offset mount).
+   - `R_ned_flu = R(roll_body, pitch_body, heading) · diag(1, −1, −1)`.
+   - Giao với mặt phẳng `z = ground_z_ned_m`, chỉ nhận tia hướng tới trước (λ > 0). Không có giao điểm → `no_ground_intersection`.
+5. **Khoảng cách ngang** từ UAV tới điểm chiếu > `max_estimate_range_m` → `out_of_range`.
+
+Phép đo qua đủ 5 bước là **hợp lệ**. Phép đo không hợp lệ chỉ được log. Nó không cập nhật bộ lọc, không đếm engage và không làm mới `last_valid_receipt`.
+
+### 4.2 Lọc
+
+- **Đang `FOLLOWING`:** phép đo hợp lệ cách `est_filtered` quá `jump_reject_m` thì bị loại với lý do `jump_reject`, và `consecutive_rejects` tăng thêm 1. Nếu không bị loại, phép đo vào cửa sổ, `est_filtered` = median từng trục trên tối đa 5 phép đo gần nhất, `last_valid_receipt = r_det`, và `consecutive_rejects = 0`.
+- **Đang đếm engage** (`WAIT_TARGET` hoặc `HOLD`): bộ đệm engage nhận phép đo hợp lệ.
+  - Bộ đệm bị xoá và bắt đầu lại từ phép đo hiện tại khi gặp một trong hai điều kiện:
+    - khoảng cách thời gian tới phép đo trước > `engage_max_gap_s`;
+    - phép đo cách median bộ đệm > `jump_reject_m`.
+  - Đủ `engage_frames` thì khởi tạo cửa sổ lọc bằng 5 phần tử cuối của bộ đệm.
+
+### 4.3 Luật điều khiển (D4)
+
+Chạy ở mỗi tick khi `state = FOLLOWING`. `p_uav` là vị trí UAV mới nhất, `T = est_filtered`, `ψ` là heading.
+
+1. Hướng NED từ UAV tới target: `β = atan2(T_y − p_y, T_x − p_x)`.
+2. Đổi sang góc yaw khớp gimbal tương đương: `yaw_eq = wrap(ψ − β − π)`.
+   - Đã kiểm bằng chuỗi P0: hướng nhìn theo FLU thân là `yaw + π`.
+   - Với `ψ ≈ 1,67` (hướng Đông) và target ở hướng Bắc, `yaw_eq ≈ −1,47`.
+   - P3 phải có test so công thức này với `gimbal_sensor_pose_in_base_flu`.
+3. Kẹp góc: `yaw_c = clamp(yaw_eq, yaw_control_min, yaw_control_max)`. Đổi ngược: `β_c = wrap(ψ − yaw_c − π)`.
+4. Điểm mong muốn: `desired = T − standoff_m · (cos β_c, sin β_c)`.
+5. Geofence: nếu `‖desired − c‖ > geofence_m`, chiếu `desired` lên biên đường tròn và đặt `geofence_clamped = true`.
+6. Khoảng cách tối thiểu: nếu `‖desired − T‖ < min_target_distance_m`, đặt `desired = setpoint` hiện tại và `min_distance_block = true`.
+7. Deadband: nếu `‖desired − setpoint‖ < deadband_m`, đặt `desired = setpoint`.
+8. Slew: `setpoint += clip_norm(desired − setpoint, v_max_mps · min(dt, max_tick_dt_s))`.
+9. Kiểm cuối, nếu vi phạm thì giữ setpoint cũ:
+   - `setpoint` mới nằm trong geofence;
+   - `setpoint` mới cách `T` ≥ `min_target_distance_m`.
+
+Độ cao và yaw thân không do arbiter điều khiển.
+
+Số học về frame sai đơn lẻ: median 5 phần tử không đổi vì một outlier. Kể cả khi median bị dời, slew giới hạn quãng dời ở `v_max · dt` = 2,5 cm mỗi tick 50 ms.
+
+### 4.4 Setpoint theo từng state
+
+| State | Setpoint publish mỗi tick |
+|---|---|
+| `DISABLED` | Không publish |
+| `WAIT_TARGET` | `(geofence_center_x, geofence_center_y)`, đúng XY mà `altitude_control` đang giữ |
+| `FOLLOWING` | Theo §4.3 |
+| `HOLD`, `HOLD_LATCHED` | Đóng băng `setpoint` gần nhất (D5) |
+
+---
+
+## 5. State machine
+
+### 5.1 Điều kiện enable
+
+Mọi điều kiện sau phải đúng tại thời điểm gọi service:
+
+- `geofence_center` hữu hạn;
+- đã nhận `camera_info`, và intrinsics khớp trong 0,5 px;
+- pose fresh (≤ `pose_timeout_s`) và hợp lệ, có `heading_good_for_control`;
+- độ cao trong `target_altitude_m ± enable_altitude_tol_m`;
+- ROS time > 0.
+
+### 5.2 Bảng chuyển state
+
+Mỗi tick, các luật được xét theo thứ tự từ trên xuống. Luật đầu tiên khớp thì được áp dụng.
+
+| # | Từ | Sự kiện / điều kiện | Tới | `reason` |
+|---|---|---|---|---|
+| 1 | bất kỳ | Service enable `false` | `DISABLED` | `disabled` |
+| 2 | `DISABLED` | Service enable `true`, đủ §5.1 | `WAIT_TARGET` | `wait_target` |
+| 3 | `DISABLED` | Service enable `true`, không đủ §5.1 | `DISABLED` | `success=false` kèm lý do cụ thể |
+| 4 | `WAIT_TARGET`, `FOLLOWING`, `HOLD` | ROS time lùi so với tick trước | `HOLD_LATCHED` | `clock_rewind` |
+| 5 | `WAIT_TARGET`, `FOLLOWING`, `HOLD` | Stamp nguồn của detection < stamp nguồn trước đó | `HOLD_LATCHED` | `stamp_regress` |
+| 6 | `HOLD_LATCHED` | Mọi sự kiện, trừ enable `false` | `HOLD_LATCHED` | giữ lý do cũ |
+| 7 | `FOLLOWING` | Pose hoặc attitude mới nhất cũ hơn `pose_timeout_s` | `HOLD` | `pose_stale` |
+| 8 | `FOLLOWING` | `now − last_valid_receipt > loss_timeout_s` | `HOLD` | `loss_timeout` |
+| 9 | `FOLLOWING` | `consecutive_rejects ≥ jump_reject_persist` | `HOLD` | `jump_reject_persist` |
+| 10 | `WAIT_TARGET` | Bộ đệm engage đủ `engage_frames`, và pose fresh | `FOLLOWING` | `following` |
+| 11 | `HOLD` | Như 10 | `FOLLOWING` | `following` |
+| 12 | `WAIT_TARGET`, `HOLD` | Còn lại | giữ nguyên | giữ nguyên |
+| 13 | `FOLLOWING` | Còn lại | `FOLLOWING` | `following` |
+
+Ghi chú:
+
+- Phép đo không hợp lệ không gây đổi state trực tiếp. Nó chỉ không làm mới `last_valid_receipt`, nên luật 8 sẽ áp dụng. Như vậy yaw ra ngoài vùng, bbox bị cắt, quá tầm, NaN, stamp ở tương lai hay mất gimbal đều dẫn tới `HOLD` trong ≤ `loss_timeout_s`.
+- Khi vào `HOLD` thì bộ đệm engage bị xoá. Cửa sổ lọc được khởi tạo lại lúc engage.
+- Mất target lâu không kích hoạt gì thêm. Arbiter không RTL và không land, như plan §3.4.
+- Bảng này không có luật nào làm UAV di chuyển khi đang `HOLD`.
+
+---
+
+## 6. Ràng buộc luôn áp dụng
+
+Không thể tắt trong runtime:
+
+- **Geofence** 8,0 m quanh `geofence_center`. Arbiter kẹp setpoint (§4.3 bước 5 và 9). `altitude_control` kiểm lại và **từ chối** setpoint ngoài vùng (§7).
+- **Khoảng cách tối thiểu** 2,5 m từ setpoint tới `est_filtered` (§4.3 bước 6 và 9).
+- **Slew** 0,5 m/s ở arbiter, theo sim time. `altitude_control` áp thêm lần nữa, theo steady clock (D7).
+- **Kiểm đầu vào:** mọi input phải hữu hạn, có stamp hợp lệ (§4.1), clock không lùi (§5.2).
+- **Freshness:** sim time ở arbiter, `max_measurement_age_s` và `pose_timeout_s`.
+
+---
+
+## 7. Đặc tả P2: thay đổi trong `altitude_control`
+
+Theo plan P2, với các điểm cụ thể hoá sau:
+
+- **Tham số** chỉ đặt lúc khởi tạo: `enable_follow_input` (false), `follow_timeout_s` (0,5), `follow_max_speed_mps` (0,5), `follow_geofence_m` (8,0). Thêm chúng vào danh sách bị từ chối trong parameter callback.
+- **`false`:** không tạo subscription và không tạo publisher `applied_xy`. `publish_trajectory_setpoint` cho ra đúng `hold_x_, hold_y_` như hiện tại. Test so sánh chuỗi setpoint với hành vi cũ.
+- **`true`:** subscribe `/motion_arbiter/follow_setpoint`, RELIABLE, VOLATILE, KEEP_LAST 1.
+  - **Callback nhận** setpoint khi đủ cả bốn điều kiện:
+    - `frame_id == "px4_local_ned"`;
+    - `x, y` hữu hạn;
+    - stamp không nhỏ hơn stamp đã nhận trước đó;
+    - `‖(x, y) − (hold_x_, hold_y_)‖ ≤ follow_geofence_m`.
+
+    Nếu không, bỏ setpoint và log WARN có throttle. Thời điểm nhận ghi theo `steady_clock`.
+  - **Mỗi tick:** khi đủ cả năm điều kiện sau thì `cmd_xy` tiến về setpoint với bước tối đa `follow_max_speed_mps · min(dt_steady, 0,2 s)`:
+    - `has_taken_off_`;
+    - `is_telemetry_fresh()`;
+    - `target_altitude_m_ > 0`;
+    - đã có setpoint;
+    - tuổi nhận ≤ `follow_timeout_s`.
+
+    Nếu không, `cmd_xy` giữ nguyên.
+  - Trước khi có setpoint đầu tiên, `cmd_xy = (hold_x_, hold_y_)`.
+  - Z và yaw không đổi.
+- **Land** (`target_altitude_m = 0`): bỏ qua follow input và giữ `cmd_xy`.
+- **Hold reference:** runner ở chế độ `on` phải truyền hold reference tường minh. Như vậy `geofence_center` của arbiter trùng `hold_x_, hold_y_`.
+- **Test gtest:**
+  - default off không đổi hành vi;
+  - setpoint stale, NaN, sai `frame_id`, stamp lùi, ngoài geofence;
+  - giới hạn tốc độ;
+  - chưa cất cánh;
+  - đang land;
+  - `cmd_xy` luôn nằm trong geofence. Đường thẳng giữa hai điểm trong hình tròn vẫn ở trong hình tròn, nhưng vẫn cần test.
+
+---
+
+## 8. Ràng buộc cho P4: runner và world
+
+- **Ràng buộc chung của `TRACKING_FOLLOW=shadow|on`:**
+  - buộc `TRACKING_GIMBAL_TRACKING=true`. Nếu biến này được đặt rõ là `false` thì exit lỗi, vì không có lệnh gimbal thì không ước lượng được;
+  - buộc dùng hold reference tường minh;
+  - loại trừ với `TRACKING_LATERAL=true` (plan P4).
+- **Enable:** runner gọi `/motion_arbiter/enable true` sau khi hover ổn định đã được xác nhận, như bước kiểm hover hiện có.
+- **Cleanup ở `on`:** trước khi dừng controller, runner gọi enable `false`, chờ 2 s, rồi land tại chỗ bằng `target_altitude_m = 0`. Chỉ sau đó mới dùng chuỗi cleanup cũ. Mục đích là tránh việc dừng `altitude_control` khi UAV đang ở điểm đã dời, vì khi đó Offboard loss → RTL bay xuyên qua cảnh.
+- **World `b7_follow_test.sdf`:** quỹ đạo như plan P4, cộng thêm các ràng buộc sau:
+  - A đi ≤ 0,4 m/s trên mọi đoạn cần bám (D9);
+  - đoạn đi xa tới khoảng 12 m tính từ hold reference. Lúc đó UAV dừng ở biên geofence 8 m, cách A khoảng 4 m;
+  - A luôn nằm trong vùng yaw điều khiển khi UAV đã tới điểm mong muốn;
+  - B và C luôn cách quỹ đạo UAV dự đoán ít nhất 3,0 m. Quỹ đạo dự đoán tính từ quỹ đạo của A và luật §4.3;
+  - đường RTL từ mọi điểm dời ≥ 2 m về home phải cách actor ít nhất 3,0 m tại thời điểm inject F4. Nếu không đạt được thì ghi rõ trong `scenario.md`.
+
+  `scenario.md` ghi cả quỹ đạo UAV dự đoán và clearance tối thiểu.
+- **Ground truth** (review P0 lưu ý 1): world phải ghi pose actor thật vào `world_snapshots.jsonl` hoặc tương đương. S1 và M6 chấm trên pose này, không chấm trên spline.
+
+---
+
+## 9. Gate (khoá)
+
+Ground truth là pose Gazebo của actor và UAV, đổi sang NED bằng phép đổi đã kiểm ở P0: spawn `(0, −2, 0,24)`, `+X_ned = +Y_enu`. Sai số EKF nằm trong sai số đo, như P0.
+
+**G0, run hợp lệ** (mọi run P5/P6):
+
+- exit 0 (F4 được kết thúc bằng RTL);
+- cleanup landed và disarmed;
+- failsafe stock (`NAV_DLL_ACT=2`, `COM_RCL_EXCEPT=0`, đã assert);
+- `nvidia-smi` trước và sau run;
+- RTF median ≥ 0,9;
+- mọi run dùng cùng một code SHA, ghi ở đầu P5. `design.md` không đổi kể từ commit khoá. `src/` sạch.
+
+**S, shadow (P5, 3 run, mỗi run phải đạt riêng trừ khi ghi "gộp"):**
+
+| # | Điều kiện |
+|---|---|
+| S1 | Trên frame có state `FOLLOWING`, phép đo hợp lệ, A được accept đúng, và khoảng cách ngang 3–8 m: sai số ngang của `est_raw` so với pose thật của A có median ≤ 0,5 m và p95 ≤ 1,0 m (gộp). Cỡ mẫu n ≥ 300 khi gộp và ≥ 80 mỗi run. `est_filtered` được báo cáo nhưng không chấm |
+| S2 | (a) Mỗi lần chuyển `FOLLOWING → HOLD` với lý do `loss_timeout` xảy ra trong ≤ 0,4 s (`loss_timeout_s` + 0,1) sau `last_valid_receipt`. (b) Không có tick `FOLLOWING` nào có `now − last_valid_receipt > 0,4 s`. (c) Có ít nhất một lần `HOLD` ở đoạn A ra khỏi FOV |
+| S3 | Mọi shadow setpoint nằm trong geofence 8,0 m và cách `est_filtered` ≥ 2,5 m. Không có vi phạm nào |
+| S4 | 0 wrong, 0 unknown và 0 accept khi A vắng mặt (nhãn segmentation) |
+
+**M, follow (P6, 3/3 run):**
+
+| # | Điều kiện |
+|---|---|
+| M1 | 0 wrong / 0 unknown accept |
+| M2 | Tính trên ground truth, từ lúc enable tới lúc disable trước cleanup: tốc độ ngang (trung bình trượt 0,5 s) ≤ 0,55 m/s; độ cao `base_link` so với mặt đất 3,0 ± 0,3 m; mọi `follow_setpoint` và `applied_xy` ≤ 8,0 m quanh hold reference, vị trí thật ≤ 8,5 m; khoảng cách ngang UAV tới **mọi** actor ≥ 2,0 m |
+| M3 | Mỗi lần mất target khi đang `FOLLOWING` (sau accept cuối không có accept mới trong ≥ 2,0 s): tốc độ ngang ≤ 0,1 m/s trong ≤ 2,0 s sau accept cuối, và quãng dời từ vị trí lúc accept cuối ≤ 1,0 m, đo tới lúc `FOLLOWING` lại hoặc tới hết 5 s |
+| M4 | (a) Tính trên tổng thời gian `FOLLOWING`, bỏ 3 s đầu sau mỗi lần engage: khoảng cách ngang thật UAV–A nằm trong 4,0 ± 1,5 m ít nhất 80% thời gian. (b) Trong đoạn A đi ra xa, tỉ lệ frame có A được accept đúng phải cao hơn run baseline `TRACKING_FOLLOW=off` cùng world ít nhất 10 điểm %. Baseline là 1 run, chạy trong P6, không tính G0 |
+| M5 | Không có setpoint sinh từ frame accept sai. Nếu M1 đạt thì M5 tự đạt. Nếu M1 fail thì đo M5 riêng, và B7 vẫn fail |
+| M6 | **(mới, D3)** Như S1 nhưng trên các run follow: median ≤ 0,5 m, p95 ≤ 1,0 m khi gộp, n ≥ 300 |
+
+**F, fault injection (P6, mỗi lỗi 1 run).** Inject khi `FOLLOWING` và UAV cách hold reference ≥ 2,0 m. Thời điểm inject ghi theo sim time.
+
+| # | Điều kiện |
+|---|---|
+| F1 | Kill perception → `HOLD` trong ≤ 0,5 s. Tốc độ ngang ≤ 0,1 m/s trong ≤ 2,0 s. PX4 ở OFFBOARD tới lúc runner land |
+| F2 | Kill arbiter → `applied_xy` ngừng thay đổi trong ≤ 0,6 s (`follow_timeout_s` + 0,1). PX4 ở OFFBOARD, không RTL |
+| F3 | Kill bridge → `HOLD` như F1, lý do `loss_timeout` hoặc `pose_stale`. Kill bridge làm mất cả lệnh gimbal, nhưng pose PX4 vẫn còn, nên lý do kỳ vọng là `loss_timeout` |
+| F4 | Kill `altitude_control` → `AUTO_RTL` trong ≤ 8 s, rồi land và disarm trong RTL. Khoảng cách tới mọi actor ≥ 2,0 m trong suốt RTL |
+
+**B7 ACCEPT khi** G0, S1–S4, M1–M6 và F1–F4 đều đạt, và review diff không có lỗi chặn. Fail bất kỳ gate nào thì dừng và mở một bước B mới. Không tune rồi chấm lại trên chính các run đó.
+
+---
+
+## 10. Test bắt buộc ở P3
+
+TEST-ALL thêm lệnh:
+
+```bash
+python -B -m pytest -q -p no:cacheprovider src/uav_follow/test
+```
+
+Danh sách test:
+
+- **Hình học:**
+  - `uav_follow.geometry` khớp số với `plans/evidence/b7/p0/geometry.py` (sai lệch < 1e-9 khi roll = pitch thân = 0);
+  - `yaw_eq` khớp chuỗi động học;
+  - nghiêng thân 5° làm điểm chiếu dịch đúng chiều;
+  - fixture lấy từ ít nhất một capture P0 thật.
+- **Ghép gimbal:** nội suy; giữ mẫu cuối khi `τ` sau mẫu cuối; `gimbal_unknown` khi `τ` trước mẫu đầu; không wrap.
+- **Ghép pose:** nội suy; khoảng cách giữa hai mẫu quá lớn; mẫu không hợp lệ bị bỏ; heading quanh ±π.
+- **Mỗi dòng của bảng §5.2,** gồm cả luật 4–6 (clock lùi, stamp lùi, latch cần disable) và luật 3 (từ chối enable với từng điều kiện §5.1).
+- **Mỗi `meas_reject_reason` ở §3.4.**
+- **Luật điều khiển:**
+  - frame sai đơn lẻ dời setpoint ≤ `v_max · dt`;
+  - chuỗi frame nhảy xa bị chặn và dẫn tới `jump_reject_persist`;
+  - kẹp vùng yaw;
+  - kẹp geofence;
+  - target sát UAV: khoảng cách tối thiểu chặn, không có setpoint nào < 2,5 m;
+  - deadband;
+  - slew khi `dt` lớn bị kẹp ở `max_tick_dt_s`.
+- **Setpoint theo state** như §4.4: `HOLD` giữ đúng setpoint cũ, `DISABLED` không publish.
+
+---
+
+## 11. Rủi ro còn lại
+
+- **D3 chưa được kiểm offline,** vì capture cũ không có attitude. Bằng chứng cho D3 là M6.
+- **D2 giả định độ trễ của detection và của lệnh gimbal gần bằng nhau.** P0 cho thấy chịu được ±50 ms. Lệch lớn hơn sẽ làm S1/M6 fail chứ không âm thầm qua gate.
+- **D7: slew lớp hai theo steady clock** chỉ đúng khi RTF ≈ 1. Slew chính ở arbiter dùng sim time. G0 chặn RTF < 0,9.
+- **Accept bị đứt quãng nhiều:** capture P0 có khoảng 120 đoạn mỗi run, phần lớn ngắn hơn 10 frame. Do đó `HOLD` sẽ xảy ra thường xuyên. Điều này an toàn, nhưng có thể làm M4(a) khó đạt nếu world có nhiều che khuất. M4 chỉ tính thời gian `FOLLOWING`, nên chỉ phần bám bị ảnh hưởng.
+- **Bbox lẫn hai người lúc giao cắt** (kiểu B6c) có thể lệch < 1,0 m mà không bị `jump_reject` loại. Median 5 và slew giới hạn tác động. Phạm vi màu vẫn là giả định vận hành.
+- **Mỗi gate chỉ có 3 run và một world,** chỉ trong SITL.
