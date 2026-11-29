@@ -22,6 +22,20 @@ case "${LABEL_SOURCE}" in
     hsv|segmentation|both) ;;
     *) echo "Unsupported TRACKING_LABEL_SOURCE: ${LABEL_SOURCE}" >&2; exit 2 ;;
 esac
+# Opt-in B7 follow mode (default off = unchanged behavior). shadow: the arbiter only
+# publishes a would-be setpoint; on: altitude_control follows it (see plans/evidence/b7/design.md).
+FOLLOW_MODE="${TRACKING_FOLLOW:-off}"
+case "${FOLLOW_MODE}" in
+    off|shadow|on) ;;
+    *) echo "Unsupported TRACKING_FOLLOW: ${FOLLOW_MODE} (expected off|shadow|on)" >&2; exit 2 ;;
+esac
+if [[ "${FOLLOW_MODE}" != off ]]; then
+    [[ "${TRACKING_GIMBAL_TRACKING:-true}" == true ]] \
+        || { echo "TRACKING_FOLLOW=${FOLLOW_MODE} requires TRACKING_GIMBAL_TRACKING=true" >&2; exit 2; }
+    [[ "${TRACKING_LATERAL:-false}" != true ]] \
+        || { echo "TRACKING_FOLLOW=${FOLLOW_MODE} is mutually exclusive with TRACKING_LATERAL=true" >&2; exit 2; }
+    export TRACKING_GIMBAL_TRACKING=true
+fi
 [[ -d "${MODEL_DIR}/${MODEL_NAME}" ]] || { echo "Missing model directory: ${MODEL_DIR}/${MODEL_NAME}" >&2; exit 2; }
 
 for required in /opt/ros/jazzy/setup.bash "${ROS2_WS}/install/setup.bash" "${PROJECT_DIR}/install/setup.bash"; do
@@ -110,6 +124,21 @@ cleanup() {
         local px4_pid
         px4_pid="$(cat "${OUT}/px4.pid" 2>/dev/null || true)"
         if [[ -n "${px4_pid}" ]] && kill -0 "${px4_pid}" 2>/dev/null; then
+            if [[ "${FOLLOW_MODE}" == on && -n "${CONTROL_PID}" ]]; then
+                # Land in place first: stopping altitude_control while displaced would
+                # trigger Offboard-loss RTL through the scene (design.md section 8).
+                echo "Follow mode: disabling arbiter, then landing in place before stopping the controller..."
+                timeout 5 ros2 service call /motion_arbiter/enable std_srvs/srv/SetBool '{data: false}' \
+                    >"${OUT}/arbiter_disable.log" 2>&1 || true
+                sleep 2
+                timeout 8 ros2 param set "/altitude_control" target_altitude_m 0.0 \
+                    >"${OUT}/follow_landing_request.log" 2>&1 || true
+                for _ in $(seq 1 25); do
+                    z="$(local_z || true)"
+                    if [[ -n "${z}" ]] && awk -v z="${z}" 'BEGIN{if ((z<0?-z:z)<0.3) exit 0; exit 1}'; then break; fi
+                    sleep 2
+                done
+            fi
             if [[ -n "${CONTROL_PID}" ]]; then
                 echo "Stopping this run's altitude setpoint publisher before PX4 Land..."
                 kill -INT -- "-${CONTROL_PID}" 2>/dev/null || true
@@ -227,6 +256,7 @@ cat >"${OUT}/run_manifest.json" <<EOF
   "bridge_config": "${OUT}/ros_gz_bridge.yaml",
   "command": "./simulation/run_tracking_3_people_test.sh",
   "px4_failsafes": "stock: private runtime without 4001_gz_x500.post, PX4_PARAM_* stripped, GCS heartbeat; see px4_failsafe_params.txt",
+  "tracking_follow": "${FOLLOW_MODE}",
   "stop_sim_time_s": ${STOP_SIM_TIME},
   "uav_spawn_enu_m": [0, -2, 0.24], "target_altitude_m": 3.0,
   "fixed_gimbal_yaw_pitch_rad": [-1.5708, 0.82],
@@ -391,9 +421,10 @@ done
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/yaw_cmd std_msgs/msg/Float64 '{data: -1.5708}' >"${OUT}/gimbal_yaw.log" 2>&1 || true
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/pitch_cmd std_msgs/msg/Float64 '{data: 0.82}' >"${OUT}/gimbal_pitch.log" 2>&1 || true
 alt_ctrl_args=(--ros-args -p target_altitude_m:=3.0)
-if [[ "${TRACKING_T2D:-false}" == true ]]; then
+if [[ "${TRACKING_T2D:-false}" == true || "${FOLLOW_MODE}" != off ]]; then
     alt_ctrl_args+=(-p hold_reference_x_m:=0.0 -p hold_reference_y_m:=0.0 -p hold_reference_yaw_rad:=1.6733)
 fi
+[[ "${FOLLOW_MODE}" == on ]] && alt_ctrl_args+=(-p enable_follow_input:=true)
 start altitude_control bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec ros2 run uav_control altitude_control ${alt_ctrl_args[*]}"
 CONTROL_PID="$(cat "${OUT}/altitude_control.pid")"
 
@@ -429,6 +460,21 @@ else
     fi
     echo "Stable hover observed (NED z=${z} m); starting production BoT-SORT perception."
 fi
+if [[ "${FOLLOW_MODE}" != off ]]; then
+    arbiter_mode=shadow
+    [[ "${FOLLOW_MODE}" == on ]] && arbiter_mode=follow
+    start motion_arbiter bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec ros2 run uav_follow motion_arbiter --ros-args -p use_sim_time:=true -p output_mode:=${arbiter_mode} -p geofence_center_x_m:=0.0 -p geofence_center_y_m:=0.0 -p log_csv_path:='${OUT}/motion_arbiter.csv'"
+    ready=false
+    for _ in $(seq 1 30); do
+        if ros2 service list 2>/dev/null | grep -q '^/motion_arbiter/enable$'; then ready=true; break; fi
+        sleep 1
+    done
+    [[ "${ready}" == true ]] || { echo "motion_arbiter service did not appear; see ${OUT}/motion_arbiter.log" >&2; exit 8; }
+    timeout 10 ros2 service call /motion_arbiter/enable std_srvs/srv/SetBool '{data: true}' >"${OUT}/arbiter_enable.log" 2>&1
+    grep -q 'success=True' "${OUT}/arbiter_enable.log" \
+        || { echo "motion_arbiter enable failed; see ${OUT}/arbiter_enable.log" >&2; exit 8; }
+    echo "motion_arbiter enabled (${arbiter_mode})."
+fi
 export PYTHONPATH="${PERCEPTION_SOURCE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 OBSERVER="${SOFTWARE_DIR}/venvs/yolo26/bin/python"
 [[ -x "${OBSERVER}" ]] || { echo "YOLO26 virtualenv Python is missing." >&2; exit 8; }
@@ -462,6 +508,10 @@ observer_args=(--output-dir "${OUT}" --world "${WORLD_NAME}" --stop-sim-time "${
 [[ "${LABEL_SOURCE}" != "hsv" ]] && observer_args+=(--label-source "${LABEL_SOURCE}")
 [[ "${TRACKING_GUARD_DEBUG:-false}" == true ]] && observer_args+=(--guard-debug)
 [[ "${TRACKING_LATERAL:-false}" == true ]] && observer_args+=(--lateral-motion)
+# The observer's built-in yaw/altitude test script would fight follow mode; B7 runs disable it.
+if [[ "${FOLLOW_MODE}" != off || "${TRACKING_SCRIPTED_MOTION:-true}" == false ]]; then
+    observer_args+=(--no-scripted-motion)
+fi
 start observer "${OBSERVER}" "${TRACKING_OBSERVER_SCRIPT:-${PROJECT_DIR}/evaluation/observe_botsort_sim.py}" "${observer_args[@]}"
 OBSERVER_PID="$(cat "${OUT}/observer.pid")"
 start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m ${TRACKING_PERCEPTION_MODULE:-uav_perception.yolo_detector} --ros-args -p use_sim_time:=true -p camera_provisional_mode:=${TRACKING_CAMERA_PROVISIONAL:-off} -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=${TRACKING_GIMBAL_TRACKING:-false} -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"

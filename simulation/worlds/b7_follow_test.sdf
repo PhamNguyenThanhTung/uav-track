@@ -1,0 +1,207 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <world name="b7_follow_test">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic" />
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.3979710577</latitude_deg>
+      <longitude_deg>8.5461637398</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands" />
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster" />
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact" />
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu" />
+    <plugin filename="gz-sim-air-pressure-system" name="gz::sim::systems::AirPressure" />
+    <plugin filename="gz-sim-apply-link-wrench-system" name="gz::sim::systems::ApplyLinkWrench" />
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat" />
+    <plugin filename="gz-sim-magnetometer-system" name="gz::sim::systems::Magnetometer" />
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.8 1</ambient>
+            <diffuse>0.8 0.8 0.8 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <actor name="person_a">
+      <skin>
+        <filename>model://tracking_3_people_test/meshes/person_a.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walking">
+        <filename>model://tracking_3_people_test/meshes/person_a.dae</filename>
+        <scale>1.0</scale>
+        <interpolate_x>false</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walking" tension="0.25">
+          <waypoint>
+            <time>0.0</time>
+            <pose>0.000 0.200 1.000 0 0 1.5708</pose>
+          </waypoint>
+          <waypoint>
+            <time>40.0</time>
+            <pose>0.000 0.200 1.000 0 0 1.5708</pose>
+          </waypoint>
+          <waypoint>
+            <time>75.0</time>
+            <pose>0.000 10.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>95.0</time>
+            <pose>0.000 10.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>120.0</time>
+            <pose>6.000 10.000 1.000 0 0 -2.2143</pose>
+          </waypoint>
+          <waypoint>
+            <time>135.0</time>
+            <pose>6.000 10.000 1.000 0 0 -2.2143</pose>
+          </waypoint>
+          <waypoint>
+            <time>165.0</time>
+            <pose>0.000 2.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>185.0</time>
+            <pose>0.000 2.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>192.0</time>
+            <pose>14.000 2.000 1.000 0 0 3.1416</pose>
+          </waypoint>
+          <waypoint>
+            <time>202.0</time>
+            <pose>14.000 2.000 1.000 0 0 3.1416</pose>
+          </waypoint>
+          <waypoint>
+            <time>242.0</time>
+            <pose>0.000 2.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>262.0</time>
+            <pose>0.000 2.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+    </actor>
+    <actor name="person_b">
+      <skin>
+        <filename>model://tracking_3_people_test/meshes/person_b.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walking">
+        <filename>model://tracking_3_people_test/meshes/person_b.dae</filename>
+        <scale>1.0</scale>
+        <interpolate_x>false</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walking" tension="0.25">
+          <waypoint>
+            <time>0.0</time>
+            <pose>-6.000 9.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>70.0</time>
+            <pose>-6.000 9.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>100.0</time>
+            <pose>6.000 9.000 1.000 0 0 2.9229</pose>
+          </waypoint>
+          <waypoint>
+            <time>135.0</time>
+            <pose>-3.000 11.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>262.0</time>
+            <pose>-3.000 11.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+    </actor>
+    <actor name="person_c">
+      <skin>
+        <filename>model://tracking_3_people_test/meshes/person_c.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walking">
+        <filename>model://tracking_3_people_test/meshes/person_c.dae</filename>
+        <scale>1.0</scale>
+        <interpolate_x>false</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walking" tension="0.25">
+          <waypoint>
+            <time>0.0</time>
+            <pose>7.000 3.000 1.000 0 0 2.4981</pose>
+          </waypoint>
+          <waypoint>
+            <time>140.0</time>
+            <pose>7.000 3.000 1.000 0 0 2.4981</pose>
+          </waypoint>
+          <waypoint>
+            <time>176.0</time>
+            <pose>-1.000 9.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+          <waypoint>
+            <time>262.0</time>
+            <pose>-1.000 9.000 1.000 0 0 0.0000</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+    </actor>
+    <include>
+      <uri>model://custom_x500_gimbal_down</uri>
+      <name>custom_x500_gimbal_down</name>
+      <pose>0 -2 0.24 0 0 0</pose>
+    </include>
+  </world>
+</sdf>

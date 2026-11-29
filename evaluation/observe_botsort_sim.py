@@ -505,11 +505,12 @@ class ProductionObserver(Node):
             return
         # Keep the target stationary for the static camera segment, then rotate
         # only the gimbal camera view out and back during the dedicated yaw case.
-        if now >= 62.0 and "yaw_out" not in self.yaw_stage_done:
-            self._publish_yaw(-1.30, "yaw_out", now)
-        if now >= 64.0 and "yaw_return" not in self.yaw_stage_done:
-            self._publish_yaw(-1.5708, "yaw_return", now)
-        self._run_altitude_translation(now)
+        if not self.args.no_scripted_motion:
+            if now >= 62.0 and "yaw_out" not in self.yaw_stage_done:
+                self._publish_yaw(-1.30, "yaw_out", now)
+            if now >= 64.0 and "yaw_return" not in self.yaw_stage_done:
+                self._publish_yaw(-1.5708, "yaw_return", now)
+            self._run_altitude_translation(now)
         if now >= self.args.stop_sim_time:
             self.finish()
 
@@ -629,6 +630,8 @@ def main():
     parser.add_argument("--stop-sim-time", type=float, default=236.0)
     parser.add_argument("--guard-debug", action="store_true")
     parser.add_argument("--lateral-motion", action="store_true")
+    parser.add_argument("--no-scripted-motion", action="store_true",
+                        help="Do not send the built-in gimbal yaw and altitude test commands (B7 follow runs).")
     parser.add_argument("--visible-pixels", type=int, default=30)
     parser.add_argument("--label-source", choices=LABEL_SOURCES, default="hsv")
     parser.add_argument("--segmentation-topic", default="/custom_x500/camera/segmentation/labels_map")
