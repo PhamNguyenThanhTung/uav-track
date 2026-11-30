@@ -1,10 +1,10 @@
 
 TOPIC: vehicle_status
  vehicle_status
-    timestamp: 15116000 (0.372000 seconds ago)
+    timestamp: 15120000 (0.412000 seconds ago)
     armed_time: 0
     takeoff_time: 0
-    nav_state_timestamp: 9032000
+    nav_state_timestamp: 9028000
     valid_nav_states_mask: 2147411327
     can_set_nav_states_mask: 8308095
     failure_detector_status: 0

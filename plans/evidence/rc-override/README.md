@@ -12,4 +12,6 @@ Findings and limits:
 - With the PX4 default `COM_RC_OVERRIDE=1` Offboard is **not** overridable. Real vehicles must set bit 1 (2 or 3) and the pilot must test it. The runner does not set it outside the drill.
 - PX4 detects stick *movement*: a first sample already deflected (a step from no source) did not trigger the override until the stick was released (earlier attempt, same run setup).
 - This is MAVLink `MANUAL_CONTROL`, not a real RC receiver, and the RC-loss path after the stick stream stopped entered Hold (nav 4) before the drill's land command.
-- **Open:** after takeover the arbiter keeps running (it went to HOLD only because the target was lost); it is not disabled by the mode change, so if the pilot switches back to Offboard, following can resume. A fix (arbiter subscribes to vehicle status and disables on leaving Offboard) is not implemented.
+- **Offboard-loss disable (commit `1638c98`), second run `tracking_3_people_20261130T131320Z`, N = 1:** takeover again took 0.060 s; the arbiter logged "PX4 left Offboard (nav_state=2): follow disabled" and went FOLLOWING -> DISABLED (`left_offboard`) at sim 79.2 s, and stayed DISABLED until the runner's own cleanup. The files in this directory are from this second run (the first run's report is replaced; its result was the same takeover, with the arbiter still running).
+- Unit-tested: enable refused without vehicle status or outside Offboard; leaving Offboard disables; returning to Offboard does not re-enable.
+- Not tested: the pilot returning to Offboard and re-enabling follow by hand in SITL.
