@@ -1,0 +1,330 @@
+{
+  "mode": "follow",
+  "truth": "world_snapshots.jsonl (Gazebo ground truth poses for UAV and person_a/b/c)",
+  "baseline": "evaluation/results/runs/tracking_3_people_20261130T012610Z",
+  "M6_pooled": {
+    "pass": true,
+    "n": 2413,
+    "median_m": 0.41327837319875654,
+    "p95_m": 0.8582599730658101,
+    "3_to_5m": {
+      "n": 1860,
+      "median_m": 0.41718392023508755,
+      "p95_m": 0.8961399638659654
+    },
+    "5_to_8m": {
+      "n": 553,
+      "median_m": 0.40212134441476055,
+      "p95_m": 0.6126111971962628
+    }
+  },
+  "per_run": [
+    {
+      "run": "tracking_3_people_20261130T013054Z",
+      "enable_sim_time": 33.352000000000004,
+      "disable_sim_time": 262.0,
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9998897525517929,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1297309718958448,
+        "frames_observed": 6678,
+        "wrong_actor_events": 0,
+        "g0_pass": true
+      },
+      "M1": {
+        "frames": 6678,
+        "accepted_frames": 1026,
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "M2": {
+        "speed_max_mps": 0.4652788280968016,
+        "speed_pass": true,
+        "alt_pass": false,
+        "setpoint_geofence_pass": true,
+        "position_pass": true,
+        "min_actor_distance_m": 1.6027140863954803,
+        "actor_distance_pass": false,
+        "setpoint_count": 4574,
+        "applied_count": 2297,
+        "track_count": 4408,
+        "pass": false
+      },
+      "M3": {
+        "events": [
+          {
+            "t_last_accept": 72.92,
+            "displacement_m": 0.41432430852270613,
+            "late_speed_mps": 0.048695302917119036,
+            "pass": true
+          }
+        ],
+        "valid": true,
+        "pass": true
+      },
+      "M4a": {
+        "n": 625,
+        "invalid": 0,
+        "fraction": 1.0,
+        "pass": true
+      },
+      "M4b": {
+        "window_s": [
+          75.0,
+          135.0
+        ],
+        "follow_accepted": 0,
+        "follow_total": 1770,
+        "follow_rate": 0.0,
+        "baseline_accepted": 0,
+        "baseline_total": 1801,
+        "baseline_rate": 0.0,
+        "gain_pp": 0.0,
+        "pass": false,
+        "same_world": true,
+        "baseline_follow_off": true
+      },
+      "M5": {
+        "pass": true,
+        "inherited_from_m1": true,
+        "wrong_following_meas": 0
+      },
+      "M6": {
+        "n": 1003,
+        "median_m": 0.3936499016061144,
+        "p95_m": 0.7834977505741905,
+        "3_to_5m": {
+          "n": 571,
+          "median_m": 0.3143558015884354,
+          "p95_m": 0.8750902090963348
+        },
+        "5_to_8m": {
+          "n": 432,
+          "median_m": 0.4234024332697473,
+          "p95_m": 0.6107824800330753
+        },
+        "unmatched_frames": 0
+      },
+      "pass": false,
+      "M6_n": 1003
+    },
+    {
+      "run": "tracking_3_people_20261130T013556Z",
+      "enable_sim_time": 34.952000000000005,
+      "disable_sim_time": 262.0,
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9995704922450888,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1266063018124972,
+        "frames_observed": 6564,
+        "wrong_actor_events": 0,
+        "g0_pass": true
+      },
+      "M1": {
+        "frames": 6564,
+        "accepted_frames": 843,
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "M2": {
+        "speed_max_mps": 0.4968663962017596,
+        "speed_pass": true,
+        "alt_pass": false,
+        "setpoint_geofence_pass": true,
+        "position_pass": true,
+        "min_actor_distance_m": 1.1615045506925994,
+        "actor_distance_pass": false,
+        "setpoint_count": 4542,
+        "applied_count": 2307,
+        "track_count": 4377,
+        "pass": false
+      },
+      "M3": {
+        "events": [
+          {
+            "t_last_accept": 67.3,
+            "displacement_m": 0.4709264593900719,
+            "late_speed_mps": 0.16013416533999744,
+            "pass": false
+          },
+          {
+            "t_last_accept": 73.432,
+            "displacement_m": 0.3973080291419236,
+            "late_speed_mps": 0.05115937975362371,
+            "pass": true
+          }
+        ],
+        "valid": true,
+        "pass": false
+      },
+      "M4a": {
+        "n": 372,
+        "invalid": 0,
+        "fraction": 1.0,
+        "pass": true
+      },
+      "M4b": {
+        "window_s": [
+          75.0,
+          135.0
+        ],
+        "follow_accepted": 0,
+        "follow_total": 1728,
+        "follow_rate": 0.0,
+        "baseline_accepted": 0,
+        "baseline_total": 1801,
+        "baseline_rate": 0.0,
+        "gain_pp": 0.0,
+        "pass": false,
+        "same_world": true,
+        "baseline_follow_off": true
+      },
+      "M5": {
+        "pass": true,
+        "inherited_from_m1": true,
+        "wrong_following_meas": 0
+      },
+      "M6": {
+        "n": 756,
+        "median_m": 0.43750769932692113,
+        "p95_m": 0.7604344420208462,
+        "3_to_5m": {
+          "n": 703,
+          "median_m": 0.4372432060461851,
+          "p95_m": 0.7761439097556105
+        },
+        "5_to_8m": {
+          "n": 53,
+          "median_m": 0.44409213114377316,
+          "p95_m": 0.6395679276981554
+        },
+        "unmatched_frames": 0
+      },
+      "pass": false,
+      "M6_n": 756
+    },
+    {
+      "run": "tracking_3_people_20261130T014108Z",
+      "enable_sim_time": 37.300000000000004,
+      "disable_sim_time": 262.0,
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9989993772528735,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1399277303692978,
+        "frames_observed": 6223,
+        "wrong_actor_events": 0,
+        "g0_pass": true
+      },
+      "M1": {
+        "frames": 6223,
+        "accepted_frames": 715,
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "M2": {
+        "speed_max_mps": 0.556663925702545,
+        "speed_pass": false,
+        "alt_pass": false,
+        "setpoint_geofence_pass": true,
+        "position_pass": true,
+        "min_actor_distance_m": 1.3190183059895297,
+        "actor_distance_pass": false,
+        "setpoint_count": 4495,
+        "applied_count": 2277,
+        "track_count": 4332,
+        "pass": false
+      },
+      "M3": {
+        "events": [
+          {
+            "t_last_accept": 66.096,
+            "displacement_m": 0.2832377827261722,
+            "late_speed_mps": 0.03306803011005122,
+            "pass": true
+          },
+          {
+            "t_last_accept": 71.22,
+            "displacement_m": 0.6325782069034953,
+            "late_speed_mps": 0.0768846622891517,
+            "pass": true
+          }
+        ],
+        "valid": true,
+        "pass": true
+      },
+      "M4a": {
+        "n": 310,
+        "invalid": 0,
+        "fraction": 1.0,
+        "pass": true
+      },
+      "M4b": {
+        "window_s": [
+          75.0,
+          135.0
+        ],
+        "follow_accepted": 0,
+        "follow_total": 1543,
+        "follow_rate": 0.0,
+        "baseline_accepted": 0,
+        "baseline_total": 1801,
+        "baseline_rate": 0.0,
+        "gain_pp": 0.0,
+        "pass": false,
+        "same_world": true,
+        "baseline_follow_off": true
+      },
+      "M5": {
+        "pass": true,
+        "inherited_from_m1": true,
+        "wrong_following_meas": 0
+      },
+      "M6": {
+        "n": 654,
+        "median_m": 0.346338957236875,
+        "p95_m": 0.9527516329556809,
+        "3_to_5m": {
+          "n": 586,
+          "median_m": 0.5058009302447595,
+          "p95_m": 0.9621001282905819
+        },
+        "5_to_8m": {
+          "n": 68,
+          "median_m": 0.1308124836027785,
+          "p95_m": 0.2801194910665363
+        },
+        "unmatched_frames": 0
+      },
+      "pass": false,
+      "M6_n": 654
+    }
+  ],
+  "pass": false
+}

@@ -1,0 +1,2 @@
+timestamp, name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+2026/11/30 09:06:57.604, NVIDIA GeForce RTX 4060 Laptop GPU, 0 %, 13 MiB, 8188 MiB
