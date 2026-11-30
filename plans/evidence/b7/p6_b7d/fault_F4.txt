@@ -1,0 +1,52 @@
+{
+  "mode": "fault",
+  "truth": "world_snapshots.jsonl (Gazebo ground truth poses for UAV and person_a/b/c)",
+  "per_run": [
+    {
+      "run": "tracking_3_people_20261130T144058Z",
+      "fault": "F4",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9999515407807533,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1321848871516034,
+        "frames_observed": 5795,
+        "wrong_actor_events": 0,
+        "imu_gap_count": 0,
+        "imu_window": [
+          32.052,
+          53.004000000000005
+        ],
+        "imu_valid": true,
+        "run_validity": "VALID",
+        "g0_pass": true
+      },
+      "precondition": {
+        "inject_sim_time": 51.976,
+        "state_at_inject": "FOLLOWING",
+        "distance_from_ref_m": 2.092435477893926,
+        "pass": true
+      },
+      "F4": {
+        "rtl_latency_s": 1.024000000000001,
+        "rtl_pass": true,
+        "disarm_sim_time": 64.112,
+        "nav_before_disarm": 5,
+        "landed_at_disarm": true,
+        "disarm_in_rtl_pass": true,
+        "rtl_samples": 642,
+        "min_rtl_actor_distance_m": 4.376554689342557,
+        "rtl_clearance_pass": true,
+        "pass": true
+      },
+      "pass": true
+    }
+  ],
+  "pass": true
+}
