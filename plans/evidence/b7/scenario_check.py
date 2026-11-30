@@ -12,7 +12,7 @@ Actors move along Gazebo's Catmull-Rom / Cardinal Hermite spline (tension=0.25).
 The predicted UAV path uses the D4 _control law from arbiter_core.py / design.md
 section 4.3 in simplified kinematic form (no perception noise, perfect estimate
 within max_estimate_range_m=8.0 and yaw_valid=[-2.09, -1.03], yaw_eq clamped to
-[-1.99, -1.13], slew 0.5 m/s, geofence 8.0 m, min target distance 2.5 m,
+[-1.84, -1.28], slew 0.45 m/s, geofence 8.0 m, min target distance 2.5 m,
 deadband 0.5 m). It is a planning aid, not evidence.
 """
 import argparse
@@ -27,16 +27,21 @@ STANDOFF = 4.0
 GEOFENCE = 8.0
 MIN_DIST = 2.5
 DEADBAND = 0.5
-SLEW = 0.5
+SLEW = 0.45  # B7c C5
 MAX_TICK_DT = 0.2
 MAX_ESTIMATE_RANGE = 8.0
 YAW_VALID_MIN = -2.09
 YAW_VALID_MAX = -1.03
-YAW_CONTROL_MIN = -1.99
-YAW_CONTROL_MAX = -1.13
+YAW_CONTROL_MIN = -1.84  # B7c C3
+YAW_CONTROL_MAX = -1.28
 SPLINE_TENSION = 0.25
 ENGAGE_START_S = 30.0
 FAST_WINDOW = (185.0, 192.0)
+# B7c R1/R2 (design.md section 13.3)
+R1_WINDOWS = ((40.0, 185.0), (199.0, 262.0))
+R1_MIN_YAW_MARGIN = 0.12
+R1_SKIP_AFTER_ENGAGE_S = 3.0
+R2_WINDOW = (40.0, 185.0)
 Z = 1.0
 
 
@@ -79,8 +84,8 @@ _PERSON_A_KEYFRAMES = [
     (40.0, 0.0, 1.8),       # stand 40 s at 3.8 m north of UAV
     (75.0, 0.0, 10.0),      # walk north to (0, 10) (~0.23 m/s)
     (95.0, 0.0, 10.0),      # stand 20 s (crossing 1)
-    (120.0, 6.0, 10.0),     # lateral walk east to (6, 10) (0.24 m/s, crossing 2)
-    (132.0, 6.0, 10.0),     # stand 12 s
+    (120.0, 3.0, 10.0),     # lateral walk east to (3, 10) (0.12 m/s, crossing 2; B7c C2)
+    (132.0, 3.0, 10.0),     # stand 12 s
     (166.0, 0.0, 2.0),      # walk back to (0, 2) (~0.29 m/s, crossing 3)
     (185.0, 0.0, 2.0),      # stand 19 s
     (192.0, 14.0, 2.0),     # fast out-of-FOV segment (2.0 m/s)
@@ -189,10 +194,11 @@ def _segment_point_distance(ax, ay, bx, by, px, py):
     return math.hypot(px - (ax + s * vx), py - (ay + s * vy))
 
 
-def predict_uav_trace(dt=0.05):
+def predict_uav_trace(dt=0.05, details=None):
     """Predicted UAV ENU trace following A's spline with the exact D4 _control law.
 
-    Returns list of (t, ux_enu, uy_enu, following) in Gazebo ENU metres.
+    Returns list of (t, ux_enu, uy_enu, following) in Gazebo ENU metres. If ``details`` is a
+    list, (t, yaw_eq, geofence_clamped, following) is appended to it for every tick.
     """
     sp_n, sp_e = 0.0, 0.0  # NED around REF
     px_n, px_e = 0.0, 0.0
@@ -210,6 +216,7 @@ def predict_uav_trace(dt=0.05):
             and rng <= MAX_ESTIMATE_RANGE
             and YAW_VALID_MIN <= yaw_eq <= YAW_VALID_MAX
         )
+        clamped = False
         if following:
             yaw_c = min(max(yaw_eq, YAW_CONTROL_MIN), YAW_CONTROL_MAX)
             beta_c = _wrap_angle(HEADING_NED - yaw_c - math.pi)
@@ -220,6 +227,7 @@ def predict_uav_trace(dt=0.05):
             if r > GEOFENCE:
                 s = GEOFENCE / r
                 dx, dy = dx * s, dy * s
+                clamped = True
 
             if math.hypot(dx - tx, dy - ty) < MIN_DIST:
                 dx, dy = sp_n, sp_e
@@ -243,7 +251,40 @@ def predict_uav_trace(dt=0.05):
         px_n, px_e = sp_n, sp_e
         ux_enu, uy_enu = REF[0] + px_e, REF[1] + px_n
         trace.append((t, ux_enu, uy_enu, following))
+        if details is not None:
+            details.append((t, yaw_eq, clamped, following))
     return trace
+
+
+def yaw_margin_check(details, windows=R1_WINDOWS, min_margin=R1_MIN_YAW_MARGIN,
+                     skip_after_engage_s=R1_SKIP_AFTER_ENGAGE_S):
+    """R1: on predicted FOLLOWING ticks inside ``windows``, skipping ``skip_after_engage_s``
+    after each predicted engage, yaw_eq must stay >= ``min_margin`` inside yaw_valid."""
+    worst = {}
+    last_engage = None
+    prev = False
+    for t, yaw_eq, _clamped, following in details:
+        if following and not prev:
+            last_engage = t
+        prev = following
+        if not following or last_engage is None or t - last_engage < skip_after_engage_s:
+            continue
+        for lo, hi in windows:
+            if lo <= t < hi:
+                m = min(yaw_eq - YAW_VALID_MIN, YAW_VALID_MAX - yaw_eq)
+                if (lo, hi) not in worst or m < worst[(lo, hi)][0]:
+                    worst[(lo, hi)] = (m, t)
+    per_window = {f"{lo:g}-{hi:g}": (round(v[0], 3), round(v[1], 1))
+                  for (lo, hi), v in sorted(worst.items())}
+    ok = bool(worst) and all(v[0] >= min_margin for v in worst.values())
+    return {"min_margin_rad": per_window, "threshold_rad": min_margin, "r1_yaw_margin_ok": ok}
+
+
+def geofence_clamp_check(details, window=R2_WINDOW):
+    """R2 (report only): predicted geofence clamps of the desired setpoint inside ``window``."""
+    hits = [t for t, _y, clamped, _f in details if clamped and window[0] <= t < window[1]]
+    return {"clamped_ticks": len(hits), "first_clamp_s": round(hits[0], 2) if hits else None,
+            "r2_no_geofence_clamp_ok": not hits}
 
 
 def predict_uav(dt=0.05):
@@ -309,7 +350,10 @@ def rtl_f4_clearance(trace, min_disp=2.0, min_clear=3.0):
 
 
 def report(min_clear=3.0, max_slow_speed=0.38):
-    trace = predict_uav_trace()
+    details = []
+    trace = predict_uav_trace(details=details)
+    r1 = yaw_margin_check(details)
+    r2 = geofence_clamp_check(details)
     path = [(t, ux, uy) for t, ux, uy, _ in trace]
     worst = {}
     for name in ("person_b", "person_c"):
@@ -368,7 +412,11 @@ def report(min_clear=3.0, max_slow_speed=0.38):
         "uav_final_enu": [round(path[-1][1], 2), round(path[-1][2], 2)],
         "d9_spline_speed_ok": d9_ok,
         "rtl_f4": rtl,
-        "clearance_ok": b_c_ok and d9_ok and rtl["rtl_f4_ok"],
+        "r1_yaw_margin": r1,
+        "r2_geofence": r2,
+        # R2 is report-only (design.md 13.3): A standing at (0, 10) puts the standoff point
+        # on the 8 m fence, and R1 already scores the yaw margin with that clamp applied.
+        "clearance_ok": b_c_ok and d9_ok and rtl["rtl_f4_ok"] and r1["r1_yaw_margin_ok"],
     }
     return out, path
 

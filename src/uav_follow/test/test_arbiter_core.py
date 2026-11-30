@@ -179,14 +179,50 @@ def test_empty_detections_are_logged_not_valid():
     assert not meas.valid and meas.reason == 'empty'
 
 
-def test_hold_returns_to_following_after_engage_frames():
+def test_hold_returns_to_following_after_reengage_frames():
+    # B7c C4: HOLD -> FOLLOWING needs reengage_frames (20), not engage_frames (10).
     rig = Rig().follow()
     rig.run(20, detect=False)
     assert rig.core.state == HOLD
-    rig.run(9)
+    rig.run(19)
+    assert rig.core.state == HOLD
+    rig.step()
+    assert rig.core.state == FOLLOWING and rig.core.reason == 'following'
+
+
+def test_reengage_gap_resets_counter():
+    rig = Rig().follow()
+    rig.run(20, detect=False)
+    assert rig.core.state == HOLD
+    rig.run(15)
+    rig.step(dt=0.3)  # gap > engage_max_gap_s restarts the re-engage buffer
+    rig.run(18)
     assert rig.core.state == HOLD
     rig.run(2)
     assert rig.core.state == FOLLOWING
+
+
+def test_wait_target_still_engages_after_engage_frames_with_reengage_set():
+    rig = Rig(reengage_frames=20)
+    rig.enable()
+    rig.run(10)
+    assert rig.core.state == FOLLOWING
+
+
+def test_bursty_accepts_do_not_flap_following_after_first_hold():
+    # B7c 13.4: 0.5 s of accepts, 0.5 s of nothing, repeated 5 times. With ~30 Hz
+    # detections a 0.5 s burst has ~15 valid frames < reengage_frames.
+    rig = Rig().follow()
+    rig.run(20, detect=False)
+    assert rig.core.state == HOLD
+    sp = rig.core.setpoint
+    for _ in range(5):
+        for _ in range(15):
+            _m, res = rig.step()
+            assert res.state == HOLD and res.publish_xy == sp
+        for _ in range(15):
+            _m, res = rig.step(detect=False)
+            assert res.state == HOLD and res.publish_xy == sp
 
 
 def test_hold_never_moves_setpoint():
@@ -243,7 +279,7 @@ def test_single_bad_frame_moves_setpoint_at_most_vmax_dt():
     before = rig.core.setpoint
     rig.step(bbox=(100.0, 300.0, 180.0, 420.0), dt=0.05)
     after = rig.core.setpoint
-    assert math.hypot(after[0] - before[0], after[1] - before[1]) <= 0.5 * 0.05 + 1e-9
+    assert math.hypot(after[0] - before[0], after[1] - before[1]) <= 0.45 * 0.05 + 1e-9
 
 
 # ---------------- clock / stamp (rules 4, 5, 6) ----------------
@@ -420,7 +456,7 @@ def test_slew_dt_clamped_to_max_tick_dt():
     before = rig.core.setpoint
     rig.step(dt=5.0, t_src=rig.t + 5.0 - 0.03)  # a long pause between ticks
     after = rig.core.setpoint
-    assert math.hypot(after[0] - before[0], after[1] - before[1]) <= 0.5 * 0.2 + 1e-9
+    assert math.hypot(after[0] - before[0], after[1] - before[1]) <= 0.45 * 0.2 + 1e-9
 
 
 def test_slew_limits_speed_every_tick():
@@ -429,7 +465,7 @@ def test_slew_limits_speed_every_tick():
     for _ in range(200):
         _m, res = rig.step()
         d = math.hypot(res.publish_xy[0] - prev[0], res.publish_xy[1] - prev[1])
-        assert d <= 0.5 * 0.0333 + 1e-9
+        assert d <= 0.45 * 0.0333 + 1e-9
         prev = res.publish_xy
 
 
@@ -441,7 +477,7 @@ def test_yaw_clamp_keeps_desired_bearing_inside_control_range():
     est = rig.core.est_filtered
     beta = math.atan2(est[1] - res.desired_xy[1], est[0] - res.desired_xy[0])
     yaw_eq = geo.bearing_to_gimbal_yaw(HEADING, beta)
-    assert -1.99 - 1e-9 <= yaw_eq <= -1.13 + 1e-9
+    assert -1.84 - 1e-9 <= yaw_eq <= -1.28 + 1e-9
 
 
 def test_status_has_required_keys():
@@ -631,10 +667,10 @@ def test_clock_watchdog_enters_hold_and_preserves_setpoint():
     # Repeated watchdog ticks while still frozen do not re-emit transitions.
     assert rig.core.update_clock_watchdog(rig.t, steady + 0.60) is None
 
-    # Resuming /clock + engage_frames valid detections recovers back to FOLLOWING.
+    # Resuming /clock + reengage_frames valid detections recovers back to FOLLOWING.
     rig.step()
     assert rig.core.update_clock_watchdog(rig.t, steady + 0.65) is None
-    rig.run(11)
+    rig.run(21)
     assert rig.core.state == FOLLOWING
 
     # Watchdog must never override HOLD_LATCHED.
@@ -642,3 +678,11 @@ def test_clock_watchdog_enters_hold_and_preserves_setpoint():
     assert rig.core.state == HOLD_LATCHED
     assert rig.core.update_clock_watchdog(rig.t - 5.0, steady + 5.0) is None
     assert rig.core.state == HOLD_LATCHED
+
+
+def test_b7c_defaults():
+    cfg = ArbiterConfig()
+    assert cfg.v_max_mps == 0.45
+    assert (cfg.yaw_control_min_rad, cfg.yaw_control_max_rad) == (-1.84, -1.28)
+    assert (cfg.engage_frames, cfg.reengage_frames) == (10, 20)
+    assert cfg.loss_timeout_s == 0.3

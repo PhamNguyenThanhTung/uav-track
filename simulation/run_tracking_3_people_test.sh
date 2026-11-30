@@ -599,7 +599,7 @@ alt_ctrl_args=(--ros-args -p target_altitude_m:=3.0)
 if [[ "${TRACKING_T2D:-false}" == true || "${FOLLOW_MODE}" != off ]]; then
     alt_ctrl_args+=(-p hold_reference_x_m:=0.0 -p hold_reference_y_m:=0.0 -p hold_reference_yaw_rad:=1.6733)
 fi
-[[ "${FOLLOW_MODE}" == on ]] && alt_ctrl_args+=(-p enable_follow_input:=true)
+[[ "${FOLLOW_MODE}" == on ]] && alt_ctrl_args+=(-p enable_follow_input:=true -p follow_max_speed_mps:=0.45)  # B7c C5
 start altitude_control bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec ros2 run uav_control altitude_control ${alt_ctrl_args[*]}"
 CONTROL_PID="$(cat "${OUT}/altitude_control.pid")"
 

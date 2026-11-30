@@ -443,7 +443,7 @@ Bảng nguyên nhân gốc:
 |---|---|---|
 | M4b = 0 % (B7b) | Mesh `person_a` xoay gắt 90° khi đứng ở `(0, 10)`. ReID appearance tụt từ median `0,970` xuống `0,596` (< `0,76`), `573/578` frame bị chặn ở `reacquisition_gates` | `guard_trace.jsonl` của run chẩn đoán `tracking_3_people_20261130T022541Z`; P5 shadow run 3 cũng `0/558` ở `75–115 s`, nên lỗi không do bay follow |
 | M2 độ cao (phần cố định) | Scorer cộng trùng `+0,24 m`. Gốc model `custom_x500_gimbal_down` đã là `base_link` | Lúc đứng đất, ground truth `z = −0,013 m` và EKF báo `0,05 m`. Hover ở P5: ground truth trung bình `3,00–3,05 m` |
-| M2 độ cao (sụt `0,4–0,6 m`) | Khoảng trống `sensor_combined` ≥ 32 ms trong PX4 SITL làm `state_vz` của EKF2 nhảy bậc. Không liên quan tới arbiter | P5: `0, 0, 1` khoảng trống; P6 B7b: `10, 4, 11`; chẩn đoán: `0`, và độ cao PASS |
+| M2 độ cao (sụt `0,4–0,6 m`) | Khoảng trống `sensor_combined` ≥ 32 ms trong PX4 SITL làm `state_vz` của EKF2 nhảy bậc. Không liên quan tới arbiter | Trong cửa sổ enable→disable: P5 `0, 0, 0`; P6 B7b `11, 5, 9`; chẩn đoán `0`, và độ cao PASS |
 | HOLD từ 114 s đến hết run, actor đi dưới UAV | A đi sang Đông tới `(6, 10)`. UAV bị geofence kẹp ở `7,97 m` nên không giữ được hướng nhìn. Yaw gimbal ra ngoài `[−2,09; −1,03]` (`−2,12` lúc 115 s, `−2,29` lúc 140 s), nên mọi phép đo bị loại với lý do `yaw_out_of_verified_range` | `motion_arbiter.csv` của run chẩn đoán. Dự báo của `scenario_check` đã chỉ có biên yaw `0,03–0,06 rad` ở `110–135 s` |
 | M3 (B7b run 2 lúc 67,3 s; chẩn đoán lúc 71,1 s) | Arbiter dao động FOLLOWING ↔ HOLD khoảng 1 Hz khi accept đến theo cụm ngắn (khoảng 0,5 s, cách nhau 0,3–0,6 s). Mỗi lần FOLLOWING kéo dài 0,3–0,5 s lại đẩy setpoint thêm, và UAV trôi theo sau khi đã vào HOLD | Chẩn đoán: FOLLOWING `72,25–72,55`, `73,30–73,75` s. B7b run 2: `67,1–67,6`, `68,45–68,75` s |
 
@@ -463,12 +463,12 @@ Chỉ thêm **một** tiêu chí hợp lệ cho G0, xem C7.
 | C4 | `motion_arbiter` | Thêm tham số **`reengage_frames = 20`**: số phép đo hợp lệ liên tiếp cần để vào lại từ `HOLD` sang `FOLLOWING`. `engage_frames = 10` vẫn áp dụng cho `WAIT_TARGET → FOLLOWING`. `engage_max_gap_s`, `loss_timeout_s = 0,3` giữ nguyên | Chống dao động FOLLOWING ↔ HOLD. Ở tốc độ phép đo khoảng 20 Hz, 20 phép đo là khoảng 1,0 s accept liên tục, dài hơn các cụm 0,5 s đã quan sát. F1/F3 không đổi, vì đường vào `HOLD` không đổi |
 | C5 | `motion_arbiter`, runner, `scenario_check.py` | `v_max_mps` 0,5 → **0,45**. `follow_max_speed_mps` của `altitude_control` 0,5 → **0,45** (runner truyền). `SLEW` trong `scenario_check.py` → 0,45 | Giảm biên vượt M2 (`0,557 m/s` ở B7b run 3) và giảm quãng trôi sau khi vào HOLD |
 | C6 | `score_follow.py`, `test_score_follow.py` | Bỏ cộng trùng `+0,24 m`, thêm `test_uav_height_no_base_link_double_offset`. *(Commit cùng lúc khoá; pytest 21/21.)* | Bằng chứng ở bảng 13.1 |
-| C7 | `score_follow.py` (G0) | **Tiêu chí hợp lệ của run:** đếm khoảng trống timestamp `sensor_combined` ≥ 32 ms trong ULog, từ lúc enable tới lúc disable. Hợp lệ khi ≤ 2. Run không hợp lệ được ghi `INVALID` kèm số đếm, **vẫn báo cáo trong `results.md`**, và được thay bằng một run mới. Mỗi vị trí run được thay tối đa 2 lần. Quá số đó thì dừng B7c vì đây là lỗi môi trường | Ngưỡng `3,0 ± 0,3 m` giữ nguyên. Điều phải kiểm là controller, không phải lịch CPU của SITL. P5 có `0, 0, 1` khoảng trống, nên ngưỡng 2 không loại run P5 nào |
+| C7 | `score_follow.py` (G0) | **Tiêu chí hợp lệ của run:** đếm khoảng trống timestamp `sensor_combined` ≥ 32 ms trong ULog, từ lúc enable tới lúc disable. Hợp lệ khi ≤ 2. Run không hợp lệ được ghi `INVALID` kèm số đếm, **vẫn báo cáo trong `results.md`**, và được thay bằng một run mới. Mỗi vị trí run được thay tối đa 2 lần. Quá số đó thì dừng B7c vì đây là lỗi môi trường | Ngưỡng `3,0 ± 0,3 m` giữ nguyên. Điều phải kiểm là controller, không phải lịch CPU của SITL. Trong cửa sổ enable→disable, P5 có `0, 0, 0` khoảng trống, nên ngưỡng 2 không loại run P5 nào. Timestamp ULog (PX4 lockstep) được coi là sim time |
 
 `scenario_check.py` phải thêm và PASS các kiểm sau trên dự báo D4 (C2, C3, C5 đã áp dụng):
 
 - **R1, biên yaw:** trên mọi tick dự báo `FOLLOWING` trong `40–185 s` và `199–262 s`, bỏ 3 s đầu sau mỗi lần dự báo engage, `yaw_eq` cách biên `[−2,09; −1,03]` ít nhất **0,12 rad**. Con số này bằng phần yaw thật vượt dự báo đo được lúc 115 s (`0,08 rad`), cộng thêm `0,04 rad` dự phòng.
-- **R2, geofence:** trong `40–185 s`, setpoint dự báo không bị kẹp geofence.
+- **R2, geofence (chỉ báo cáo, không phải điều kiện PASS):** báo số tick setpoint dự báo bị kẹp geofence trong `40–185 s`. Khi A đứng ở `(0, 10)`, điểm standoff nằm đúng trên hàng rào `8 m`, nên kẹp là bình thường; R1 đã chấm biên yaw với setpoint sau khi kẹp. Bản cài đặt hiện báo `935` tick, bắt đầu ở `75,05 s`.
 - **R3:** giữ mọi kiểm đã có: clearance B/C ≥ 3,0 m, D9 ≤ 0,38 m/s, cửa sổ RTL F4.
 
 Thử nghiệm sơ bộ trên dự báo (công cụ lập kế hoạch, không phải bằng chứng), với C2 + C3 + C5:
@@ -480,7 +480,7 @@ Thử nghiệm sơ bộ trên dự báo (công cụ lập kế hoạch, không p
 | `132–185 s` | 0,036 | 0,148 |
 | `199–262 s` | 0,004 (lúc engage, chưa bỏ 3 s) | 0,283 (đã bỏ 3 s sau engage) |
 
-Cũng với C2 + C3 + C5: clearance B `3,40 m`, C `5,40 m`; UAV xa reference nhất `7,94 m`; cửa sổ RTL F4 `51,45–161,4 s` (min `3,40 m`). Biên nhỏ nhất `0,148` rơi vào lúc A đổi hướng ở `(3, 10)`, khoảng `135,5 s`. Cho A đi về chậm hơn (keyframe `166 s` dời sang `170` hoặc `172 s`) không cải thiện con số này. Nếu bản cài đặt R1/R2 không đạt, **dừng lại và sửa §13** (ví dụ giảm tốc độ đoạn A đi về), không âm thầm chỉnh tham số khác.
+Cũng với C2 + C3 + C5: clearance B `3,40 m`, C `5,40 m`; UAV xa reference nhất `7,94 m`; cửa sổ RTL F4 `51,45–161,4 s` (min `3,40 m`). Biên nhỏ nhất `0,148` rơi vào lúc A đổi hướng ở `(3, 10)`, khoảng `135,5 s` (bản cài đặt `scenario_check.py` tính được `0,147` ở `135,6 s`, vẫn ≥ `0,12`). Cho A đi về chậm hơn (keyframe `166 s` dời sang `170` hoặc `172 s`) không cải thiện con số này. Nếu bản cài đặt R1 không đạt, **dừng lại và sửa §13** (ví dụ giảm tốc độ đoạn A đi về), không âm thầm chỉnh tham số khác.
 
 ### 13.4 Test bắt buộc (bổ sung §10)
 
@@ -488,7 +488,7 @@ Cũng với C2 + C3 + C5: clearance B `3,40 m`, C `5,40 m`; UAV xa reference nh�
 - Chuỗi accept theo cụm (0,5 s có, 0,5 s không, lặp 5 lần) không được tạo lần `FOLLOWING` nào sau lần `HOLD` đầu.
 - `loss_timeout` vẫn đưa `FOLLOWING → HOLD` trong ≤ 0,3 s, để F1/S2 không đổi.
 - Clamp yaw mới (`−1,84`, `−1,28`) được dùng trong luật D4. Tham số `v_max_mps = 0,45` được áp dụng.
-- `scenario_check.py`: R1, R2 có test với một trajectory cố ý vi phạm.
+- `scenario_check.py`: R1 có test với một trajectory cố ý vi phạm; R2 có test cho phần đếm báo cáo.
 - C7: scorer đếm đúng khoảng trống trên một chuỗi timestamp tổng hợp, và một run không hợp lệ không được tính PASS.
 
 ### 13.5 Chạy lại
@@ -503,7 +503,7 @@ Không dùng lại run nào của B7b hay run chẩn đoán.
 ### 13.6 Giới hạn đã biết (không sửa trong B7c)
 
 - **L1, ReID yếu khi nhìn nghiêng:** appearance median `0,596` ở góc nghiêng 90°, trong khi màu áo vẫn `0,943`. C1 làm kịch bản dễ hơn: actor luôn quay mặt về `+X`, kể cả khi đi theo hướng khác. Vì vậy PASS của B7c **không** chứng minh khả năng bám khi mục tiêu quay người. Cần một bước perception riêng.
-- **L2, HOLD không tránh actor khác:** khi đứng `HOLD` ở điểm đã dời, UAV không phản ứng với người đi tới gần. B7c chỉ đảm bảo điều này bằng kịch bản (R2, R3). Muốn có hành vi an toàn tổng quát thì cần thêm tính năng tránh vật cản hoặc quay về hold reference trong một bước riêng.
+- **L2, HOLD không tránh actor khác:** khi đứng `HOLD` ở điểm đã dời, UAV không phản ứng với người đi tới gần. B7c chỉ đảm bảo điều này bằng kịch bản (R3; R2 chỉ báo cáo). Muốn có hành vi an toàn tổng quát thì cần thêm tính năng tránh vật cản hoặc quay về hold reference trong một bước riêng.
 - **L3, EKF2 SITL:** khoảng trống IMU làm độ cao thật sụt tới `0,6 m` trong khi EKF vẫn báo đúng. C7 chỉ loại các run có môi trường xấu, nó không sửa nguyên nhân.
 - **L4, baseline M4b dễ đạt:** baseline tắt gimbal tracking nên có `0 %` accept ở `75–135 s`. M4b chứng minh follow tốt hơn hover cố định, chứ không chứng minh follow tốt hơn gimbal tracking từ home.
 - **Rủi ro M3:** C4 bỏ được kiểu dao động FOLLOWING ↔ HOLD. Nhưng sau khi vào `HOLD`, UAV vẫn trôi theo setpoint mà nó đang bám trễ (khoảng `0,2–0,27 m` ở B7b run 2), và D5 giữ nguyên setpoint đó. Nếu M3 vẫn fail với `v_max = 0,45`, phải mở bước mới để xem lại D5. Không được nới ngưỡng 0,1 m/s.

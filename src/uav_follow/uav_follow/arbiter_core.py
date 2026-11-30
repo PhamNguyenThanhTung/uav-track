@@ -29,7 +29,7 @@ class ArbiterConfig:
     min_target_distance_m: float = 2.5
     standoff_m: float = 4.0
     deadband_m: float = 0.5
-    v_max_mps: float = 0.5
+    v_max_mps: float = 0.45  # B7c C5
     max_tick_dt_s: float = 0.2
     gimbal_lag_s: float = 0.15
     gimbal_history_s: float = 2.0
@@ -39,9 +39,10 @@ class ArbiterConfig:
     max_estimate_range_m: float = 8.0
     yaw_valid_min_rad: float = -2.09
     yaw_valid_max_rad: float = -1.03
-    yaw_control_min_rad: float = -1.99
-    yaw_control_max_rad: float = -1.13
+    yaw_control_min_rad: float = -1.84  # B7c C3: 0.25 rad inside the verified range
+    yaw_control_max_rad: float = -1.28
     engage_frames: int = 10
+    reengage_frames: int = 20  # B7c C4: HOLD -> FOLLOWING needs ~1 s of valid frames
     engage_max_gap_s: float = 0.15
     filter_window: int = 5
     jump_reject_m: float = 1.0
@@ -363,7 +364,8 @@ class MotionArbiter:
         elif self.state in (WAIT_TARGET, HOLD):
             if self._engage and now - self._engage[-1][0] > cfg.engage_max_gap_s:
                 self._engage = []
-            if len(self._engage) >= cfg.engage_frames and self._pose_fresh(now):
+            need = cfg.reengage_frames if self.state == HOLD else cfg.engage_frames
+            if len(self._engage) >= need and self._pose_fresh(now):
                 self._start_following(now)
 
         if self.state == FOLLOWING:

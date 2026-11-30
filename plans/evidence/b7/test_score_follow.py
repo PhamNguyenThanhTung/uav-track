@@ -10,6 +10,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import score_follow as sf  # noqa: E402
 
 
+CLEAN_IMU = [i * 0.004 for i in range(int(300.0 / 0.004) + 1)]
+
+
+@pytest.fixture(autouse=True)
+def _clean_imu(monkeypatch):
+    """Synthetic runs have no ULog; default to a gap-free 250 Hz sensor_combined stream."""
+    monkeypatch.setattr(sf, "load_imu_timestamps", lambda run: list(CLEAN_IMU))
+
+
 def tick(t, state="FOLLOWING", valid=1, reason="", raw=(5.0, 0.0), filt=(5.0, 0.0),
          uav=(1.0, 0.0), sp=(1.0, 0.0)):
     return {"row_kind": "tick", "sim_time": t, "state": state, "reason": reason,
@@ -661,3 +670,62 @@ def test_uav_height_no_base_link_double_offset(tmp_path):
     assert sf.parse_pose_trace(pose_trace) == [(45.0, 1.0, 0.5, 3.00)]
 
 
+
+
+# ---- B7c C7: IMU gap run validity ---------------------------------------------------
+def _with_gaps(ts, at_times, gap=0.036):
+    out = []
+    shift = 0.0
+    marks = sorted(at_times)
+    for t in ts:
+        while marks and t >= marks[0]:
+            shift += gap
+            marks.pop(0)
+        out.append(t + shift)
+    return out
+
+
+def test_imu_gap_check_counts_only_inside_window():
+    ts = _with_gaps(CLEAN_IMU[:10000], [5.0, 20.0, 30.0])  # 0..40 s
+    assert sf.imu_gap_check(ts)["imu_gap_count"] == 3
+    r = sf.imu_gap_check(ts, 10.0, 40.0)
+    assert r["imu_gap_count"] == 2 and r["imu_valid"]
+    r3 = sf.imu_gap_check(_with_gaps(CLEAN_IMU[:10000], [5.0, 10.0, 15.0]), 0.0, 40.0)
+    assert r3["imu_gap_count"] == 3 and not r3["imu_valid"]
+
+
+def test_imu_gap_threshold_is_32ms():
+    ts = [0.0, 0.004, 0.035, 0.039, 0.071]  # 31 ms then 32 ms
+    assert sf.imu_gap_check(ts)["imu_gap_count"] == 1
+
+
+def test_imu_missing_is_invalid():
+    assert not sf.imu_gap_check(None)["imu_valid"]
+    assert not sf.imu_gap_check([])["imu_valid"]
+
+
+def test_g0_invalid_run_never_passes(tmp_path, monkeypatch):
+    run = tmp_path / "r_imu"
+    _setup_run_meta(run)
+    snaps = {"wall_samples": [(0.0, 10.0), (1.0, 11.0), (2.0, 12.0), (3.0, 13.0)]}
+    assert sf.g0_checks(run, snapshots=snaps)["g0_pass"]
+    bad = _with_gaps(CLEAN_IMU, [40.0, 50.0, 60.0])
+    monkeypatch.setattr(sf, "load_imu_timestamps", lambda r: bad)
+    g0 = sf.g0_checks(run, snapshots=snaps)
+    assert g0["imu_gap_count"] == 3 and g0["run_validity"] == "INVALID" and not g0["g0_pass"]
+    monkeypatch.setattr(sf, "load_imu_timestamps", lambda r: None)
+    assert not sf.g0_checks(run, snapshots=snaps)["g0_pass"]
+
+
+def test_g0_imu_window_uses_enable_disable(tmp_path, monkeypatch):
+    run = tmp_path / "r_win"
+    _setup_run_meta(run)
+    snaps = {"wall_samples": [(0.0, 10.0), (1.0, 11.0), (2.0, 12.0)]}
+    # three gaps before enable (t < 30 s) must not count
+    monkeypatch.setattr(sf, "load_imu_timestamps",
+                        lambda r: _with_gaps(CLEAN_IMU, [5.0, 10.0, 15.0]))
+    rows = [{"row_kind": "tick", "sim_time": 10.0, "state": "DISABLED"},
+            {"row_kind": "tick", "sim_time": 30.0, "state": "WAIT_TARGET"},
+            {"row_kind": "tick", "sim_time": 200.0, "state": "DISABLED"}]
+    g0 = sf.g0_checks(run, ma_rows=rows, snapshots=snaps)
+    assert g0["imu_gap_count"] == 0 and g0["imu_valid"]

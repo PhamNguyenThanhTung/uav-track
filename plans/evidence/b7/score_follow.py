@@ -36,6 +36,9 @@ MIN_DISTANCE_M = 2.5
 STOP_TIME_S = 262.0
 UAV_ENU_SPAWN_Y = -2.0  # NED N = y_enu - spawn_y
 RTF_MIN = 0.9
+# B7c C7: run validity from PX4 SITL IMU scheduling (design.md section 13.3)
+IMU_GAP_S = 0.032
+IMU_GAP_MAX = 2
 
 NAV_OFFBOARD = 14
 NAV_AUTO_RTL = 5
@@ -829,6 +832,33 @@ def _check_failsafe_stock(path):
     return has_dll and has_rcl
 
 
+def load_imu_timestamps(run):
+    """Return sorted sensor_combined timestamps (s, PX4 lockstep = sim time) from the run's
+    ULog, or None if no ULog / topic is available."""
+    run = Path(run)
+    ulogs = sorted((run / "px4_runtime").rglob("*.ulg")) if (run / "px4_runtime").exists() else []
+    if not ulogs:
+        return None
+    from pyulog import ULog
+    ulog = ULog(str(ulogs[0]), ["sensor_combined"])
+    for d in ulog.data_list:
+        if d.name == "sensor_combined" and d.multi_id == 0:
+            return sorted(int(t) / 1e6 for t in d.data["timestamp"])
+    return None
+
+
+def imu_gap_check(timestamps, t0=None, t1=None, gap_s=IMU_GAP_S, max_gaps=IMU_GAP_MAX):
+    """C7: count consecutive sensor_combined gaps >= gap_s whose later sample lies in
+    [t0, t1]. Missing or empty timestamps make the run invalid."""
+    if not timestamps or len(timestamps) < 2:
+        return {"imu_gap_count": None, "imu_window": [t0, t1], "imu_valid": False}
+    lo = timestamps[0] if t0 is None else t0
+    hi = timestamps[-1] if t1 is None else t1
+    gaps = [b for a, b in zip(timestamps, timestamps[1:]) if lo <= b <= hi and b - a >= gap_s - 1e-7]  # us-quantised stamps
+    return {"imu_gap_count": len(gaps), "imu_window": [lo, hi],
+            "imu_valid": len(gaps) <= max_gaps}
+
+
 def g0_checks(run, ma_rows=None, snapshots=None):
     """Run-validity facts that can be read from the run directory."""
     run = Path(run)
@@ -865,12 +895,16 @@ def g0_checks(run, ma_rows=None, snapshots=None):
     exit_status = status.get("exit_status")
     landed = status.get("landed")
     arming_state = status.get("arming_state")
+    # C7: window = enable -> disable from motion_arbiter.csv; whole log if unavailable.
+    t0, t1 = (_enable_disable_window(ma_rows) if ma_rows else (None, None))
+    imu = imu_gap_check(load_imu_timestamps(run), t0, t1 if t0 is not None else None)
     g0_pass = (
         exit_status == "0"
         and landed == "true"
         and arming_state == "1"
         and failsafe_stock
         and rtf_pass
+        and imu["imu_valid"]
     )
     return {
         "exit_status": exit_status,
@@ -885,6 +919,8 @@ def g0_checks(run, ma_rows=None, snapshots=None):
         "rtf_mean_approx": sim_span / wall if wall == wall else float("nan"),
         "frames_observed": summary.get("frames_observed"),
         "wrong_actor_events": len(summary.get("wrong_actor_target_events", [])),
+        **imu,
+        "run_validity": "VALID" if imu["imu_valid"] else "INVALID",
         "g0_pass": g0_pass,
     }
 

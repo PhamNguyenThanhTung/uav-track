@@ -25,16 +25,16 @@ FRAME_ID = 'px4_local_ned'
 FLOAT_PARAMS = {
     'geofence_center_x_m': float('nan'), 'geofence_center_y_m': float('nan'),
     'geofence_m': 8.0, 'min_target_distance_m': 2.5, 'standoff_m': 4.0, 'deadband_m': 0.5,
-    'v_max_mps': 0.5, 'max_tick_dt_s': 0.2, 'gimbal_lag_s': 0.15, 'gimbal_history_s': 2.0,
+    'v_max_mps': 0.45, 'max_tick_dt_s': 0.2, 'gimbal_lag_s': 0.15, 'gimbal_history_s': 2.0,
     'ground_z_ned_m': 0.24, 'fx': 640.0, 'fy': 640.0, 'cx': 640.0, 'cy': 360.0,
     'bottom_edge_margin_px': 4.0, 'max_estimate_range_m': 8.0,
     'yaw_valid_min_rad': -2.09, 'yaw_valid_max_rad': -1.03,
-    'yaw_control_min_rad': -1.99, 'yaw_control_max_rad': -1.13,
+    'yaw_control_min_rad': -1.84, 'yaw_control_max_rad': -1.28,
     'engage_max_gap_s': 0.15, 'jump_reject_m': 1.0, 'loss_timeout_s': 0.3,
     'max_measurement_age_s': 0.3, 'max_future_stamp_s': 0.1, 'pose_timeout_s': 0.2,
     'pose_interp_max_gap_s': 0.1, 'target_altitude_m': 3.0, 'enable_altitude_tol_m': 0.3,
 }
-INT_PARAMS = {'engage_frames': 10, 'filter_window': 5, 'jump_reject_persist': 5,
+INT_PARAMS = {'engage_frames': 10, 'reengage_frames': 20, 'filter_window': 5, 'jump_reject_persist': 5,
               'image_width': 1280, 'image_height': 720}
 CSV_COLUMNS = [
     'row_kind', 'sim_time', 'state', 'reason', 'meas_valid', 'meas_reject_reason',
