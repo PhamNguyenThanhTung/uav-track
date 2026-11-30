@@ -22,6 +22,7 @@ setup(
     entry_points={
         'console_scripts': [
             'yolo_detector = uav_perception.perception_node:main',
+            'select_target = uav_perception.select_target:main',
         ],
     },
 )

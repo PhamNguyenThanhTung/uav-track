@@ -831,3 +831,74 @@ def test_default_reference_budget_is_thirty_one_references_plus_anchor():
     for i in range(1, 60):
         manager.update([MockTrack("target", [100, 100, 200, 300], feature=[0.98, 0.199], auxiliary=[1, 0])], 10.0 + i*.1)
     assert manager.appearance_reference_count == 32
+
+
+# ---------------- Operator selection ----------------
+def _two_people():
+    return [MockTrack("a", [100, 100, 200, 300]),
+            MockTrack("b", [400, 100, 500, 300], feature=[0.0, 1.0, 0.0])]
+
+
+def test_default_still_enrolls_first_candidate():
+    manager = TargetIdentityManager()
+    state = manager.update(_two_people(), 10.0)
+    assert state.tracker_id == "a"
+
+
+def test_select_by_track_id_enrolls_that_person_not_the_first():
+    manager = TargetIdentityManager()
+    manager.select_target(track_id="b")
+    state = manager.update(_two_people(), 10.0)
+    assert state.tracker_id == "b" and state.status == TrackingStatus.TRACKING
+    assert not manager.selection_pending
+
+
+def test_select_by_point_uses_the_box_containing_the_click():
+    manager = TargetIdentityManager()
+    manager.select_target(point=(450.0, 200.0))
+    assert manager.update(_two_people(), 10.0).tracker_id == "b"
+
+
+def test_selected_person_absent_enrolls_nobody_else():
+    manager = TargetIdentityManager()
+    manager.select_target(track_id="zzz")
+    state = manager.update(_two_people(), 10.0)
+    assert state.status == TrackingStatus.SEARCHING and state.bbox is None
+    assert manager.selection_pending
+    # Appears later: now enrolled.
+    state = manager.update(_two_people() + [MockTrack("zzz", [700, 100, 800, 300],
+                                                       feature=[0.0, 0.0, 1.0])], 10.1)
+    assert state.tracker_id == "zzz"
+
+
+def test_click_outside_every_box_enrolls_nobody():
+    manager = TargetIdentityManager()
+    manager.select_target(point=(300.0, 200.0))
+    assert manager.update(_two_people(), 10.0).bbox is None
+
+
+def test_require_explicit_selection_blocks_auto_lock():
+    manager = TargetIdentityManager(require_explicit_selection=True)
+    assert manager.update(_two_people(), 10.0).bbox is None
+    manager.select_target(track_id="a")
+    assert manager.update(_two_people(), 10.1).tracker_id == "a"
+
+
+def test_select_replaces_current_target_and_reset_cancels_pending_choice():
+    manager = TargetIdentityManager()
+    assert manager.update(_two_people(), 10.0).tracker_id == "a"
+    manager.select_target(track_id="b")
+    assert manager.update(_two_people(), 10.1).tracker_id == "b"
+    manager.select_target(track_id="a")
+    manager.reset()
+    assert not manager.selection_pending
+
+
+def test_select_target_validates_arguments():
+    manager = TargetIdentityManager()
+    with pytest.raises(ValueError):
+        manager.select_target()
+    with pytest.raises(ValueError):
+        manager.select_target(track_id="a", point=(1.0, 1.0))
+    with pytest.raises(ValueError):
+        manager.select_target(point=(float("nan"), 1.0))

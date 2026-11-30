@@ -143,6 +143,14 @@ ros2 run uav_follow follow_ctl on | off | status
 ```
 Wraps `/motion_arbiter/enable` and `/motion_arbiter/status`; exit code 0 = done, 1 = refused (e.g. geofence centre not set), 2 = arbiter not reachable. It adds no flight logic: the UAV moves only if the arbiter runs with `output_mode:=follow` and `altitude_control` has `enable_follow_input:=true`. RC stick takeover is **not** active in Offboard with PX4 defaults (`COM_RC_OVERRIDE=1`): set it to 2 or 3 on the vehicle. In SITL it took over in 0.06 s with `COM_RC_OVERRIDE=3` (`TRACKING_RC_OVERRIDE_DRILL=true`, evidence in `plans/evidence/rc-override/`; N = 1, MAVLink stick, not a real RC).
 
+### Choosing the person to follow
+
+```bash
+ros2 run uav_perception select_target --id 5            # tracker id shown on /yolo/annotated_image
+ros2 run uav_perception select_target --click 640 360   # pixel inside the person's box
+```
+Clears the current identity and enrolls the chosen person on the next fresh, clean observation; nobody else is enrolled while the choice is pending. Default behaviour (auto-lock on the first person) is unchanged; set `require_explicit_selection:=true` on `yolo_detector` to disable auto-lock. Checked once in SITL by click only (`plans/evidence/operator-select/`).
+
 ### Platform profiles (sim vs real)
 
 Gimbal command topics (`gimbal_yaw_cmd_topic`, `gimbal_pitch_cmd_topic`, on `yolo_detector` and `motion_arbiter`), the arbiter's `camera_info_topic` and the perception `input_topic` are ROS parameters. Defaults are the Gazebo names, so simulation is unchanged. `config/sim/profile.yaml` lists them; `config/real/profile.template.yaml` is an **unvalidated template** with `REPLACE_ME` topics for real hardware. Pass either with `--ros-args --params-file <file>`. Real camera/gimbal drivers, intrinsics and FPS on the target computer are not provided or measured yet.

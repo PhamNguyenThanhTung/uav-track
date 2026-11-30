@@ -50,6 +50,7 @@ class PerceptionNode(Node):
         self.declare_parameter('input_topic', '/custom_x500/camera/image_raw')
         self.declare_parameter('gimbal_yaw_cmd_topic', '/custom_x500/gimbal/yaw_cmd')
         self.declare_parameter('gimbal_pitch_cmd_topic', '/custom_x500/gimbal/pitch_cmd')
+        self.declare_parameter('require_explicit_selection', False)
         self.declare_parameter('detections_topic', '/yolo/detections')
         self.declare_parameter('annotated_topic', '/yolo/annotated_image')
         self.declare_parameter('model', 'yolo26n.pt')
@@ -206,6 +207,11 @@ class PerceptionNode(Node):
             default_target_id='1',
             class_name='person',
             debug_enabled=self.enable_guard_debug,
+            require_explicit_selection=bool(self.get_parameter('require_explicit_selection').value),
+        )
+        self.select_target_sub = self.create_subscription(
+            String, '/yolo/select_target', self.select_target_callback, 10,
+            callback_group=self.perception_group,
         )
         self.reset_target_service = self.create_service(
             Trigger, '/yolo/reset_target', self.reset_target_callback,
@@ -273,6 +279,22 @@ class PerceptionNode(Node):
         msg_p = Float64()
         msg_p.data = float(pitch_val)
         self.pitch_pub.publish(msg_p)
+
+    def select_target_callback(self, msg):
+        """Operator choice. JSON: {"track_id": "5"} or {"x": 640, "y": 360} (image pixels)."""
+        try:
+            req = json.loads(msg.data)
+            if 'track_id' in req:
+                self.target_manager.select_target(track_id=str(req['track_id']))
+            else:
+                self.target_manager.select_target(point=(float(req['x']), float(req['y'])))
+        except (ValueError, KeyError, TypeError) as exc:
+            self.get_logger().warn('Ignored select_target request %r: %s' % (msg.data, exc))
+            return
+        # The tracker pipeline is left alone so tracker ids stay the ones the operator saw.
+        self.active_track_id = None
+        self.tracking_status = 'SEARCHING'
+        self.get_logger().info('Target selection pending: %s' % msg.data)
 
     def reset_target_callback(self, request, response):
         """Explicitly clear target identity so the next observation can acquire."""

@@ -83,6 +83,7 @@ class TargetIdentityManager:
         reacquisition_min_confidence: float = 0.60,
         reacquisition_min_auxiliary_similarity: float = 0.90,
         reacquisition_occluded_min_auxiliary_similarity: float = 0.95,
+        require_explicit_selection: bool = False,
     ):
         self.coasting_timeout_sec = float(coasting_timeout_sec)
         self.default_target_id = str(default_target_id)
@@ -102,6 +103,8 @@ class TargetIdentityManager:
         self.reacquisition_min_confidence = float(reacquisition_min_confidence)
         self.reacquisition_min_auxiliary_similarity = float(reacquisition_min_auxiliary_similarity)
         self.reacquisition_occluded_min_auxiliary_similarity = float(reacquisition_occluded_min_auxiliary_similarity)
+        self.require_explicit_selection = bool(require_explicit_selection)
+        self._selection: Optional[dict] = None
         self._session_invalidated = False
         self._pending_reacquisition_box = None
         self._pending_reacquisition_time = None
@@ -281,13 +284,27 @@ class TargetIdentityManager:
                 return self._state
             # Preserve the existing initial-selection rule. Identity protection
             # begins immediately after the first fresh observation.
-            first = candidates[0]
+            if self._selection is not None:
+                first = self._selected_candidate(candidates)
+                if first is None:
+                    self._decision_reason = "awaiting_selected_target"
+                    self._state.status = TrackingStatus.SEARCHING
+                    self._state.bbox = None
+                    return self._state
+            elif self.require_explicit_selection:
+                self._decision_reason = "awaiting_selection"
+                self._state.status = TrackingStatus.SEARCHING
+                self._state.bbox = None
+                return self._state
+            else:
+                first = candidates[0]
             if not first.clean_crop or first.feature is None:
                 self._decision_reason = "initial_crop_or_feature"
                 self._state.status = TrackingStatus.SEARCHING
                 self._state.bbox = None
                 return self._state
             self._accept(first, now)
+            self._selection = None
             self._decision_reason = "initial_selection"
             return self._state
 
@@ -810,7 +827,40 @@ class TargetIdentityManager:
             self._history.clear()
             self._overlap_unresolved = False
 
+    def select_target(self, track_id: Optional[str] = None,
+                      point: Optional[Tuple[float, float]] = None) -> None:
+        """Operator choice: enroll this person instead of the first candidate.
+
+        Give exactly one of a tracker id or an image point (pixels, inside the person's box).
+        Clears any current identity; the next fresh, clean observation of the chosen person is
+        enrolled. No other person is enrolled while the choice is pending.
+        """
+        if (track_id is None) == (point is None):
+            raise ValueError("give exactly one of track_id or point")
+        if point is not None and not all(math.isfinite(float(v)) for v in point):
+            raise ValueError("point must be finite")
+        self.reset()
+        self._selection = ({"track_id": str(track_id)} if track_id is not None
+                           else {"point": (float(point[0]), float(point[1]))})
+
+    @property
+    def selection_pending(self) -> bool:
+        return self._selection is not None
+
+    def _selected_candidate(self, candidates: Sequence[_Candidate]) -> Optional[_Candidate]:
+        sel = self._selection
+        if "track_id" in sel:
+            matches = [c for c in candidates if c.track_id == sel["track_id"]]
+        else:
+            x, y = sel["point"]
+            matches = [c for c in candidates
+                       if c.bbox[0] <= x <= c.bbox[2] and c.bbox[1] <= y <= c.bbox[3]]
+            # Overlapping boxes: the smallest box containing the click is the most specific.
+            matches.sort(key=lambda c: self._area(c.bbox))
+        return matches[0] if matches else None
+
     def reset(self) -> None:
+        self._selection = None
         self._session_invalidated = False
         self._recovery_motion_warmup = False
         self._clear_reacquisition_pending()
