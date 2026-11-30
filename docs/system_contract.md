@@ -52,11 +52,11 @@ This document specifies the exact active ROS 2 and Gazebo interfaces, message ty
 - **Identity-safety operating scope (B6/B6c).**
   - **Demonstrated scope.** Target identity safety (0 wrong accepts, 0 accepts while the target is absent) is demonstrated, in SITL only, when the target's shirt hue differs from every nearby person by about 110–120°, as in the colored-costume scene of B5. Operation in scenes where a nearby person wears the same or a similar color is **outside the validated scope**.
   - **What separates people.** The torso cue (HS histogram, value ignored) does; ReID appearance alone does not.
-  - **Closer colors ([B6c verdict](../plans/evidence/target-continuity/b6c/verdict.md)):**
+  - **Closer colors (B6c verdict):**
     - **20° hue:** held safety in 3/3 runs, but did not pass its pre-registered recovery gate.
     - **10° hue:** produced one wrong accept, a single frame where the box mixed two people during a crossing.
     - **Same hue, brightness only:** failed with 383 wrong accepts.
-  - **Identical clothing:** failed ([B6 verdict](../plans/evidence/target-continuity/b6/verdict.md)).
+  - **Identical clothing:** failed (B6 verdict).
   - **Not validated:** real camera data and other lighting.
 - `enable_lazy_diagnostics=true` skips annotation drawing/encoding/publication while the annotated-image publisher has no subscribers. Its default is true; false restores always-render behavior. Connected subscribers receive the original source header/encoding and HUD. This does not change target output, guard JPEG policy, source-time checks or the serialized tracker path. See the [concurrency/ReID experiments](performance/perception_concurrency_reid_experiments.md).
 - With `enable_guard_debug=true`, `/yolo/guard_debug` (`std_msgs/msg/String`, reliable depth 10) provides optional JSON candidate inputs, gate/transition diagnostics, and JPEG data for local evaluation/replay. It is absent by default; evaluation labels are never supplied to the manager.
@@ -86,9 +86,9 @@ Published and subscribed by `uav_control/altitude_control` via `MicroXRCEAgent` 
 |---|---|---|---|
 | `simulation/run_tracking_3_people_test.sh` (since `57ae756`) | Private `${OUT}/px4_runtime`, local `4001_gz_x500.post` removed, `PX4_PARAM_*` stripped | `simulation/gcs_heartbeat.py` (`udpout:127.0.0.1:18570`) | Stock 2 / 0, asserted; the run exits 10 on mismatch |
 | `simulation/run_live_demo.py`, `evaluation/verify_sitl.py` | Private runtime, `.post` removed | Built in | Stock 2 / 0, asserted |
-| `launch_simulation.sh`, `launch_phase4a_review.sh` | Shared build directory | Only when QGC is open | Relaxed 0 / 4 (exports plus the untracked `.post` in the PX4 tree) |
+| `launch_simulation.sh` | Shared build directory | Only when QGC is open | Relaxed 0 / 4 (exports plus the untracked `.post` in the PX4 tree) |
 
-With stock values, stopping the Offboard setpoint stream for longer than `COM_OF_LOSS_T` (1 s) switches PX4 to `AUTO_RTL`, which lands and disarms. This was runtime-verified once on the tracking path ([A7 verdict](../plans/evidence/b0-failsafe/a7/verdict.md)).
+With stock values, stopping the Offboard setpoint stream for longer than `COM_OF_LOSS_T` (1 s) switches PX4 to `AUTO_RTL`, which lands and disarms. This was runtime-verified once on the tracking path (A7 verdict).
 
 ---
 

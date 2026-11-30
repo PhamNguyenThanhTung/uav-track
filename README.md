@@ -127,7 +127,14 @@ From repository root:
 ./launch_simulation.sh --headless --offboard 2.0
 ```
 
-> **WSL / Terminal Utility**: The companion script `./launch_phase4a_review.sh` automatically opens separate tabs in Windows Terminal (`wt.exe`) on WSL2, or tabs in `gnome-terminal` on native Linux.
+> **Other entry points**
+> ```bash
+> ./launch_live_demo.sh                                          # live SITL demo with GUI
+> TRACKING_WORLD=b7_follow_test TRACKING_MODEL=custom_x500_gimbal_down_label TRACKING_LABEL_SOURCE=segmentation \
+>   TRACKING_STOP_SIM_TIME=262 TRACKING_FOLLOW=shadow simulation/run_tracking_3_people_test.sh   # follow: off | shadow | on
+> python3 plans/evidence/b7/score_follow.py <run_dir>... --mode shadow  # score runs (see plans/evidence/b7/design.md)
+> ```
+> `TRACKING_FOLLOW=on` enables horizontal following (`uav_follow`); it has not passed its acceptance gates (see `PROGRESS.md`). Rebuild first with `colcon build --packages-select uav_follow` after changing `src/uav_follow`; the runner aborts on a stale install.
 
 ### GPU Rendering on WSL
 
