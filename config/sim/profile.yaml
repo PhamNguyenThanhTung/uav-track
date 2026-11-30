@@ -1,0 +1,12 @@
+# Platform profile: Gazebo SITL. Values equal the node defaults, so using this file changes nothing.
+# Use: ros2 run <pkg> <node> --ros-args --params-file config/sim/profile.yaml
+yolo_detector:
+  ros__parameters:
+    input_topic: /custom_x500/camera/image_raw
+    gimbal_yaw_cmd_topic: /custom_x500/gimbal/yaw_cmd
+    gimbal_pitch_cmd_topic: /custom_x500/gimbal/pitch_cmd
+motion_arbiter:
+  ros__parameters:
+    gimbal_yaw_cmd_topic: /custom_x500/gimbal/yaw_cmd
+    gimbal_pitch_cmd_topic: /custom_x500/gimbal/pitch_cmd
+    camera_info_topic: /custom_x500/camera/camera_info

@@ -48,6 +48,8 @@ class PerceptionNode(Node):
 
         # Declare parameters
         self.declare_parameter('input_topic', '/custom_x500/camera/image_raw')
+        self.declare_parameter('gimbal_yaw_cmd_topic', '/custom_x500/gimbal/yaw_cmd')
+        self.declare_parameter('gimbal_pitch_cmd_topic', '/custom_x500/gimbal/pitch_cmd')
         self.declare_parameter('detections_topic', '/yolo/detections')
         self.declare_parameter('annotated_topic', '/yolo/annotated_image')
         self.declare_parameter('model', 'yolo26n.pt')
@@ -163,8 +165,8 @@ class PerceptionNode(Node):
             self.annotated_pub = self.create_publisher(Image, self.annotated_topic, pub_qos)
 
         # Gimbal Command Publishers
-        self.yaw_pub = self.create_publisher(Float64, '/custom_x500/gimbal/yaw_cmd', 10)
-        self.pitch_pub = self.create_publisher(Float64, '/custom_x500/gimbal/pitch_cmd', 10)
+        self.yaw_pub = self.create_publisher(Float64, self.get_parameter('gimbal_yaw_cmd_topic').value, 10)
+        self.pitch_pub = self.create_publisher(Float64, self.get_parameter('gimbal_pitch_cmd_topic').value, 10)
 
         # Keep disabled tracking fully passive, including startup.
         if self.enable_gimbal_tracking:

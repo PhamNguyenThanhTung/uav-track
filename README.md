@@ -136,6 +136,10 @@ From repository root:
 > ```
 > `TRACKING_FOLLOW=on` enables horizontal following (`uav_follow`); it has not passed its acceptance gates (see `PROGRESS.md`). Rebuild first with `colcon build --packages-select uav_follow` after changing `src/uav_follow`; the runner aborts on a stale install. Add `TRACKING_GZ_GUI=true` to open a Gazebo GUI client on the headless server (visual check only).
 
+### Platform profiles (sim vs real)
+
+Gimbal command topics (`gimbal_yaw_cmd_topic`, `gimbal_pitch_cmd_topic`, on `yolo_detector` and `motion_arbiter`), the arbiter's `camera_info_topic` and the perception `input_topic` are ROS parameters. Defaults are the Gazebo names, so simulation is unchanged. `config/sim/profile.yaml` lists them; `config/real/profile.template.yaml` is an **unvalidated template** with `REPLACE_ME` topics for real hardware. Pass either with `--ros-args --params-file <file>`. Real camera/gimbal drivers, intrinsics and FPS on the target computer are not provided or measured yet.
+
 ### GPU Rendering on WSL
 
 On WSL with `/dev/dxg`, the Gazebo helpers automatically select Mesa's D3D12

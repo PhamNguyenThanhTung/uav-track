@@ -1,0 +1,16 @@
+# TEMPLATE for real hardware. NOT validated: nothing here has run on a real drone.
+# Copy to config/real/profile.yaml and replace every REPLACE_ME with the topics your camera
+# and gimbal drivers publish. The drivers themselves (RTSP/USB/MIPI camera, MAVLink or vendor
+# gimbal SDK) and the real camera intrinsics (motion_arbiter fx, fy, cx, cy, image_width,
+# image_height) must be supplied; the sim intrinsics do not apply.
+# Also needed on a real vehicle: use_sim_time false, and PX4 failsafe/RC-override review.
+yolo_detector:
+  ros__parameters:
+    input_topic: REPLACE_ME            # sensor_msgs/Image
+    gimbal_yaw_cmd_topic: REPLACE_ME   # std_msgs/Float64, radians
+    gimbal_pitch_cmd_topic: REPLACE_ME # std_msgs/Float64, radians
+motion_arbiter:
+  ros__parameters:
+    gimbal_yaw_cmd_topic: REPLACE_ME
+    gimbal_pitch_cmd_topic: REPLACE_ME
+    camera_info_topic: REPLACE_ME      # sensor_msgs/CameraInfo

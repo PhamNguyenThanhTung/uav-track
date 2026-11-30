@@ -50,6 +50,10 @@ class MotionArbiterNode(Node):
         self.declare_parameter('output_mode', '')
         self.declare_parameter('tick_hz', 20.0)
         self.declare_parameter('log_csv_path', '')
+        # Platform topics; defaults are the Gazebo (sim) names, override for real hardware.
+        self.declare_parameter('gimbal_yaw_cmd_topic', '/custom_x500/gimbal/yaw_cmd')
+        self.declare_parameter('gimbal_pitch_cmd_topic', '/custom_x500/gimbal/pitch_cmd')
+        self.declare_parameter('camera_info_topic', '/custom_x500/camera/camera_info')
         for name, default in FLOAT_PARAMS.items():
             self.declare_parameter(name, default)
         for name, default in INT_PARAMS.items():
@@ -85,15 +89,16 @@ class MotionArbiterNode(Node):
                             history=HistoryPolicy.KEEP_LAST, depth=1)
 
         self.create_subscription(Detection2DArray, '/yolo/detections', self._on_det, reliable)
-        self.create_subscription(Float64, '/custom_x500/gimbal/yaw_cmd', self._on_yaw, gimbal_qos)
-        self.create_subscription(Float64, '/custom_x500/gimbal/pitch_cmd', self._on_pitch,
-                                 gimbal_qos)
+        self.create_subscription(Float64, self.get_parameter('gimbal_yaw_cmd_topic').value,
+                                 self._on_yaw, gimbal_qos)
+        self.create_subscription(Float64, self.get_parameter('gimbal_pitch_cmd_topic').value,
+                                 self._on_pitch, gimbal_qos)
         for topic in ('/fmu/out/vehicle_local_position_v1', '/fmu/out/vehicle_local_position'):
             self.create_subscription(VehicleLocalPosition, topic, self._on_pose, px4_qos)
         self.create_subscription(VehicleAttitude, '/fmu/out/vehicle_attitude', self._on_att,
                                  px4_qos)
-        self.create_subscription(CameraInfo, '/custom_x500/camera/camera_info', self._on_info,
-                                 info_qos)
+        self.create_subscription(CameraInfo, self.get_parameter('camera_info_topic').value,
+                                 self._on_info, info_qos)
 
         sp_topic = ('/motion_arbiter/follow_setpoint' if self.output_mode == 'follow'
                     else '/motion_arbiter/shadow_setpoint')
