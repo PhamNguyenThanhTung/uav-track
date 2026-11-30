@@ -80,6 +80,7 @@ class TickResult:
     desired_xy: Optional[Tuple[float, float]] = None
     geofence_clamped: bool = False
     min_distance_block: bool = False
+    hold_retreat: bool = False
 
 
 def _interp(hist: Sequence[Tuple[float, float]], tau: float) -> Optional[float]:
@@ -387,6 +388,9 @@ class MotionArbiter:
         if self.state == FOLLOWING:
             dt = 0.0 if prev is None else max(0.0, min(now - prev, cfg.max_tick_dt_s))
             return self._control(dt)
+        if self.state == HOLD:
+            dt = 0.0 if prev is None else max(0.0, min(now - prev, cfg.max_tick_dt_s))
+            return self._hold_retreat(now, dt)
         return TickResult(self.state, self.reason, self.setpoint)
 
     def update_clock_watchdog(self, sim_now: float, steady_now: float) -> Optional[TickResult]:
@@ -439,19 +443,57 @@ class MotionArbiter:
         self._set(FOLLOWING, 'following')
 
     # ---------------- control law (design 4.3) ----------------
-    def _control(self, dt: float) -> TickResult:
+    def _d4_desired(self, tx: float, ty: float, px: float, py: float,
+                    heading: float) -> Tuple[Tuple[float, float], bool]:
+        """D4: standoff point on the (yaw-clamped) bearing to the target, inside the geofence."""
         cfg = self.cfg
-        pose = self._pose_hist[-1]
-        px, py, heading = pose[1], pose[2], pose[4]
-        tx, ty = self.est_filtered
         beta = math.atan2(ty - py, tx - px)
         yaw_eq = geo.bearing_to_gimbal_yaw(heading, beta)
         yaw_c = min(max(yaw_eq, cfg.yaw_control_min_rad), cfg.yaw_control_max_rad)
         beta_c = geo.gimbal_yaw_to_bearing(heading, yaw_c)
         desired = (tx - cfg.standoff_m * math.cos(beta_c), ty - cfg.standoff_m * math.sin(beta_c))
+        return self._clamp_to_geofence(desired[0], desired[1])
 
+    def _hold_retreat(self, now: float, dt: float) -> TickResult:
+        """B7d D1: in HOLD(loss_timeout) back away from a target that is too close.
+
+        Uses the valid measurements still arriving (engage buffer). Never moves the setpoint
+        closer to the estimate, never leaves the geofence, never advances toward the target.
+        """
+        cfg = self.cfg
+        hold = TickResult(self.state, self.reason, self.setpoint)
+        if (self.reason != 'loss_timeout' or not self._pose_fresh(now) or not self._pose_hist
+                or len(self._engage) < 3 or now - self._engage[-1][0] > cfg.loss_timeout_s):
+            return hold
+        pts = [e[1] for e in self._engage[-cfg.filter_window:]]
+        tx, ty = self._median(pts)
+        old = self.setpoint
+        d_old = math.hypot(old[0] - tx, old[1] - ty)
+        if d_old >= cfg.standoff_m - cfg.deadband_m:
+            return hold
+        pose = self._pose_hist[-1]
+        desired, clamped = self._d4_desired(tx, ty, pose[1], pose[2], pose[4])
+        dx, dy = desired[0] - old[0], desired[1] - old[1]
+        dist = math.hypot(dx, dy)
+        if dist < cfg.deadband_m:
+            return hold
+        step = cfg.v_max_mps * dt
+        new = desired if dist <= step else (old[0] + dx / dist * step, old[1] + dy / dist * step)
         cx, cy = cfg.geofence_center_x_m, cfg.geofence_center_y_m
-        desired, clamped = self._clamp_to_geofence(desired[0], desired[1])
+        in_fence = math.hypot(new[0] - cx, new[1] - cy) <= cfg.geofence_m + 1e-9
+        if not in_fence or math.hypot(new[0] - tx, new[1] - ty) <= d_old:
+            return hold
+        self.setpoint = new
+        return TickResult(self.state, self.reason, self.setpoint, desired, clamped,
+                          False, True)
+
+    def _control(self, dt: float) -> TickResult:
+        cfg = self.cfg
+        pose = self._pose_hist[-1]
+        px, py, heading = pose[1], pose[2], pose[4]
+        tx, ty = self.est_filtered
+        desired, clamped = self._d4_desired(tx, ty, px, py, heading)
+        cx, cy = cfg.geofence_center_x_m, cfg.geofence_center_y_m
 
         old = self.setpoint
         blocked = False

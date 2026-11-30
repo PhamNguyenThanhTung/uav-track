@@ -349,6 +349,138 @@ def rtl_f4_clearance(trace, min_disp=2.0, min_clear=3.0):
     }
 
 
+# ---- B7d R4 (design.md section 14.3 D3) -------------------------------------------------
+R4_MASK = Path(__file__).resolve().parent / "p6_b7c" / "accept_mask_070447Z.csv"
+R4_SHIFTS_S = (-5.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 5.0)
+R4_MIN_CLEAR_M = 3.0
+LOSS_TIMEOUT_S = 0.3
+ENGAGE_MAX_GAP_S = 0.15
+ENGAGE_FRAMES = 10
+REENGAGE_FRAMES = 20
+HOLD_RETREAT_MIN_POINTS = 3
+
+
+def load_accept_mask(path=R4_MASK):
+    out = []
+    with open(path, encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            t, a = line.strip().split(",")
+            out.append((float(t), int(float(a)) > 0))
+    return out
+
+
+def predict_uav_masked(mask, shift_s=0.0, hold_retreat=True, dt=0.05):
+    """Kinematic UAV prediction with the B7c loss/re-engage state machine replayed on a real
+    accept mask (mask time = model time + shift_s) and, if ``hold_retreat``, B7d D1.
+
+    A frame is a valid measurement when accepted and A is inside max range and yaw_valid
+    (perfect estimate). FOLLOWING -> HOLD when no valid measurement for loss_timeout_s;
+    HOLD -> FOLLOWING after 20 consecutive valid frames with gaps <= engage_max_gap_s.
+    Returns [(t, ux_enu, uy_enu, state)].
+    """
+    sp_n = sp_e = 0.0
+    state = "WAIT"
+    buf = []
+    last_valid = None
+    idx = 0
+    trace = []
+    n = int(round(STOP_TIME_S / dt))
+    for i in range(n + 1):
+        t = i * dt
+        ax_enu, ay_enu = pos("person_a", t)
+        tx, ty = ay_enu - REF[1], ax_enu - REF[0]
+        rng = math.hypot(tx - sp_n, ty - sp_e)
+        beta = math.atan2(ty - sp_e, tx - sp_n)
+        yaw_eq = _wrap_angle(HEADING_NED - beta - math.pi)
+        geom_ok = rng <= MAX_ESTIMATE_RANGE and YAW_VALID_MIN <= yaw_eq <= YAW_VALID_MAX
+        # replay mask frames up to t + shift
+        while idx < len(mask) and mask[idx][0] - shift_s <= t:
+            mt, acc = mask[idx]
+            idx += 1
+            if t < ENGAGE_START_S or not (acc and geom_ok):
+                continue
+            ft = mt - shift_s
+            if buf and ft - buf[-1] > ENGAGE_MAX_GAP_S:
+                buf = []
+            buf.append(ft)
+            last_valid = ft
+            need = ENGAGE_FRAMES if state == "WAIT" else REENGAGE_FRAMES
+            if state != "FOLLOWING" and len(buf) >= need:
+                state = "FOLLOWING"
+        if state == "FOLLOWING" and (last_valid is None or t - last_valid > LOSS_TIMEOUT_S):
+            state = "HOLD"
+            buf = []
+        if state == "FOLLOWING" and geom_ok:
+            yaw_c = min(max(yaw_eq, YAW_CONTROL_MIN), YAW_CONTROL_MAX)
+            beta_c = _wrap_angle(HEADING_NED - yaw_c - math.pi)
+            dx, dy = tx - STANDOFF * math.cos(beta_c), ty - STANDOFF * math.sin(beta_c)
+            r = math.hypot(dx, dy)
+            if r > GEOFENCE:
+                dx, dy = dx * GEOFENCE / r, dy * GEOFENCE / r
+            if math.hypot(dx - tx, dy - ty) < MIN_DIST:
+                dx, dy = sp_n, sp_e
+            if math.hypot(dx - sp_n, dy - sp_e) < DEADBAND:
+                dx, dy = sp_n, sp_e
+            sp_n, sp_e = _slew_step(sp_n, sp_e, dx, dy, tx, ty, dt)
+        elif (state == "HOLD" and hold_retreat and geom_ok and len(buf) >= HOLD_RETREAT_MIN_POINTS
+              and t - buf[-1] <= LOSS_TIMEOUT_S
+              and math.hypot(sp_n - tx, sp_e - ty) < STANDOFF - DEADBAND):
+            yaw_c = min(max(yaw_eq, YAW_CONTROL_MIN), YAW_CONTROL_MAX)
+            beta_c = _wrap_angle(HEADING_NED - yaw_c - math.pi)
+            dx, dy = tx - STANDOFF * math.cos(beta_c), ty - STANDOFF * math.sin(beta_c)
+            r = math.hypot(dx, dy)
+            if r > GEOFENCE:
+                dx, dy = dx * GEOFENCE / r, dy * GEOFENCE / r
+            if math.hypot(dx - sp_n, dy - sp_e) >= DEADBAND:
+                nn, ne = _slew_step(sp_n, sp_e, dx, dy, tx, ty, dt)
+                d_old = math.hypot(sp_n - tx, sp_e - ty)
+                if (math.hypot(nn, ne) <= GEOFENCE + 1e-9
+                        and math.hypot(nn - tx, ne - ty) > d_old):
+                    sp_n, sp_e = nn, ne
+        trace.append((t, REF[0] + sp_e, REF[1] + sp_n, state))
+    return trace
+
+
+def _slew_step(sp_n, sp_e, dx, dy, tx, ty, dt):
+    ex, ey = dx - sp_n, dy - sp_e
+    dist = math.hypot(ex, ey)
+    step = SLEW * min(dt, MAX_TICK_DT)
+    new = (dx, dy) if dist <= step else (sp_n + ex / dist * step, sp_e + ey / dist * step)
+    if math.hypot(new[0], new[1]) > GEOFENCE + 1e-9:
+        return sp_n, sp_e
+    d_new = math.hypot(new[0] - tx, new[1] - ty)
+    d_old = math.hypot(sp_n - tx, sp_e - ty)
+    if d_new < MIN_DIST and d_new < d_old:
+        return sp_n, sp_e
+    return new
+
+
+def r4_check(mask=None, shifts=R4_SHIFTS_S, hold_retreat=True, min_clear=R4_MIN_CLEAR_M):
+    """R4: with the real B7c accept mask shifted by ``shifts``, the predicted UAV stays
+    >= min_clear from A, B and C at every tick after engage."""
+    mask = load_accept_mask() if mask is None else mask
+    per_shift = {}
+    for sh in shifts:
+        trace = predict_uav_masked(mask, sh, hold_retreat=hold_retreat)
+        mins = {}
+        for name in ("person_a", "person_b", "person_c"):
+            best = (1e9, 0.0)
+            for t, ux, uy, st in trace:
+                if t < ENGAGE_START_S:
+                    continue
+                px, py = pos(name, t)
+                d = math.hypot(px - ux, py - uy)
+                if d < best[0]:
+                    best = (d, t)
+            mins[name] = (round(best[0], 2), round(best[1], 1))
+        per_shift[sh] = mins
+    worst = {nm: min(per_shift[sh][nm] for sh in shifts) for nm in ("person_a", "person_b", "person_c")}
+    ok = all(v[0] >= min_clear for v in worst.values())
+    return {"worst_m_t": worst, "per_shift": per_shift, "threshold_m": min_clear,
+            "r4_ok": ok}
+
+
 def report(min_clear=3.0, max_slow_speed=0.38):
     details = []
     trace = predict_uav_trace(details=details)
@@ -397,6 +529,7 @@ def report(min_clear=3.0, max_slow_speed=0.38):
     uav_ref_max = max(math.hypot(ux - REF[0], uy - REF[1]) for _, ux, uy in path)
     rtl = rtl_f4_clearance(trace, min_disp=2.0, min_clear=min_clear)
     b_c_ok = all(v[0] >= min_clear for v in worst.values())
+    r4 = r4_check(min_clear=min_clear) if R4_MASK.exists() else None
     d9_ok = slow_max_v <= max_slow_speed
     out = {
         "uav_clearance_to_B_C_min_m": {k: round(v[0], 2) for k, v in worst.items()},
@@ -414,9 +547,11 @@ def report(min_clear=3.0, max_slow_speed=0.38):
         "rtl_f4": rtl,
         "r1_yaw_margin": r1,
         "r2_geofence": r2,
+        "r4_hold_retreat": ({"worst_m_t": r4["worst_m_t"], "r4_ok": r4["r4_ok"]} if r4 else "mask missing"),
         # R2 is report-only (design.md 13.3): A standing at (0, 10) puts the standoff point
         # on the 8 m fence, and R1 already scores the yaw margin with that clamp applied.
-        "clearance_ok": b_c_ok and d9_ok and rtl["rtl_f4_ok"] and r1["r1_yaw_margin_ok"],
+        "clearance_ok": b_c_ok and d9_ok and rtl["rtl_f4_ok"] and r1["r1_yaw_margin_ok"]
+                        and bool(r4 and r4["r4_ok"]),
     }
     return out, path
 

@@ -41,7 +41,7 @@ CSV_COLUMNS = [
     'last_meas_source_stamp', 'est_raw_x', 'est_raw_y', 'est_filtered_x', 'est_filtered_y',
     'range_m', 'yaw_used', 'pitch_used', 'uav_x', 'uav_y', 'uav_z', 'heading',
     'desired_x', 'desired_y', 'setpoint_x', 'setpoint_y', 'geofence_clamped',
-    'min_distance_block', 'engage_count', 'consecutive_rejects']
+    'min_distance_block', 'hold_retreat', 'engage_count', 'consecutive_rejects']
 
 
 class MotionArbiterNode(Node):
@@ -246,6 +246,7 @@ class MotionArbiterNode(Node):
             row['desired_x'], row['desired_y'] = pair(tick.desired_xy)
             row['geofence_clamped'] = tick.geofence_clamped
             row['min_distance_block'] = tick.min_distance_block
+            row['hold_retreat'] = int(tick.hold_retreat)
         self._csv.writerow(row)
 
     def destroy_node(self):

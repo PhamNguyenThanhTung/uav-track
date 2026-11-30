@@ -285,6 +285,22 @@ def test_m3_short_late_window_is_vacuous_but_missing_data_fails():
                                  [(0.0, 1.3), (6.0, 9.0)])["events"][0]["pass"]
 
 
+def test_m3_hold_accepts_count_as_accepts():
+    # B7d D2: valid measurements in HOLD are accepts; the UAV may move while they arrive,
+    # but a >= 2 s true loss that follows must still be still.
+    moving = [(t * 0.1, 1.0 + min(t * 0.1, 3.0) * 0.5, 0.0) for t in range(80)]
+    fol, act = [(0.0, 1.0)], [(0.0, 8.0)]
+    # accepts keep coming in HOLD until 2.0 s, then a true loss; UAV stopped by then
+    acc = [0.5, 1.0, 1.5, 2.0]
+    ev = sf.m3_loss_events(acc, moving, fol, active_intervals=act)["events"]
+    assert [e["t_last_accept"] for e in ev] == [2.0] and ev[0]["pass"]
+    # without D2 the last FOLLOWING accept (0.5) starts a loss while the UAV still moves
+    assert not sf.m3_loss_events([0.5], moving, fol)["pass"]
+    # a true >= 2 s loss with a drifting UAV still fails
+    drift = [(t * 0.1, 1.0 + t * 0.1 * 0.5, 0.0) for t in range(80)]
+    assert not sf.m3_loss_events(acc, drift, fol, active_intervals=act)["pass"]
+
+
 def test_m4a_skips_engage_window():
     samples = [(t * 0.5, "FOLLOWING", 4.0 if t > 6 else 9.0) for t in range(20)]
     r = sf.m4a_distance_fraction(samples, engage_times=[0.0])

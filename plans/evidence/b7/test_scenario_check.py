@@ -55,3 +55,10 @@ def test_current_scenario_meets_r1_and_overall_check():
     out, _ = sc.report()
     assert out["r1_yaw_margin"]["r1_yaw_margin_ok"]
     assert out["clearance_ok"]
+
+
+def test_r4_fails_without_hold_retreat_and_passes_with_it():
+    mask = sc.load_accept_mask()
+    assert not sc.r4_check(mask, shifts=(0.0, -5.0), hold_retreat=False)["r4_ok"]
+    r = sc.r4_check(mask, hold_retreat=True)
+    assert r["r4_ok"] and r["worst_m_t"]["person_a"][0] >= 3.0

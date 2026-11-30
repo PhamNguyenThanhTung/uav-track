@@ -475,8 +475,10 @@ def m2_checks(uav_track, uav_alt, actors, setpoints, applied, center=(0.0, 0.0))
 
 # ---- M3 ------------------------------------------------------------------------------
 def m3_loss_events(accept_times, uav_track, following_intervals, gap_s=2.0, settle_s=2.0,
-                   window_s=5.0):
-    """For each gap >= gap_s in accepts while FOLLOWING: UAV speed <= 0.1 m/s from settle_s
+                   window_s=5.0, active_intervals=None):
+    """B7d D2: accepts are valid measurements in FOLLOWING or HOLD; active_intervals (FOLLOWING
+    or HOLD time, default = following_intervals) says where a last accept starts a loss event.
+    For each gap >= gap_s in accepts while FOLLOWING: UAV speed <= 0.1 m/s from settle_s
     after the last accept, and displacement from the last-accept position <= 1.0 m, up to
     re-FOLLOWING or window_s. Missing/empty inputs fail."""
     if not accept_times or not uav_track or not following_intervals:
@@ -485,7 +487,7 @@ def m3_loss_events(accept_times, uav_track, following_intervals, gap_s=2.0, sett
     events = []
     acc = sorted(accept_times)
     for a0, a1 in zip(acc, acc[1:] + [float("inf")]):
-        if not any(s <= a0 <= e for s, e in following_intervals):
+        if not any(s <= a0 <= e for s, e in (active_intervals or following_intervals)):
             continue
         eff_end = min(a1, track_end) if math.isinf(a1) else a1
         if eff_end - a0 < gap_s:
@@ -1008,6 +1010,27 @@ def _following_intervals(rows, enable_t, disable_t):
     return intervals
 
 
+def _active_intervals(rows, enable_t, disable_t):
+    """Intervals where state is FOLLOWING or HOLD (B7d D2)."""
+    intervals = []
+    start = None
+    last_t = None
+    for r in tick_rows(rows):
+        t = _f(r, "sim_time")
+        if math.isnan(t) or t < enable_t or t > disable_t:
+            continue
+        on = r.get("state") in ("FOLLOWING", "HOLD")
+        if on and start is None:
+            start = t
+        elif not on and start is not None:
+            intervals.append((start, t))
+            start = None
+        last_t = t
+    if start is not None and last_t is not None:
+        intervals.append((start, last_t))
+    return intervals
+
+
 def _engage_times(rows, enable_t, disable_t):
     out = []
     prev = None
@@ -1093,14 +1116,15 @@ def score_follow_run(run, baseline_run=None, center=(0.0, 0.0)):
         _f(r, "sim_time") for r in rows
         if r.get("row_kind", "tick") == "meas"
         and _is_true(r.get("meas_valid"))
-        and r.get("state") == "FOLLOWING"
+        and r.get("state") in ("FOLLOWING", "HOLD")
         and not math.isnan(_f(r, "sim_time"))
     ]
 
     m1 = wrong_accept_counts(frames)
     m2 = m2_checks(uav_track, uav_alt, [truth["person_a"], truth["person_b"], truth["person_c"]],
                    setpoints, applied, center=center)
-    m3 = m3_loss_events(accept_times, uav_track, following_ivs)
+    m3 = m3_loss_events(accept_times, uav_track, following_ivs,
+                        active_intervals=_active_intervals(rows, enable_t, disable_t))
     m4a = m4a_distance_fraction(m4a_samples, engage_ts, skip_s=3.0)
 
     if baseline_run is not None:

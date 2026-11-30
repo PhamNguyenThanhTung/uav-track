@@ -719,3 +719,106 @@ def test_offboard_gating_is_off_by_default_in_core():
     rig = Rig()
     assert rig.enable()[0]
     assert rig.core.on_vehicle_mode(False) is False and rig.core.state != DISABLED
+
+
+# ---------------- B7d D1: retreat in HOLD(loss_timeout) ----------------
+def _dist(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def _hold_near_target(offset=1.0, **cfg):
+    """FOLLOWING, then force the setpoint close to the target and lose it into HOLD."""
+    rig = Rig(**cfg).follow()
+    est = expected_est()
+    rig.core.setpoint = (est[0] - offset, est[1])
+    rig.run(14, detect=False)
+    assert rig.core.state == HOLD and rig.core.reason == 'loss_timeout'
+    return rig, est
+
+
+def test_hold_retreat_moves_away_when_target_close_and_never_closer():
+    rig, est = _hold_near_target(1.0)
+    d_prev = _dist(rig.core.setpoint, est)
+    moved = 0
+    for _ in range(12):
+        _, res = rig.step(detect=True)
+        assert res.state == HOLD
+        d = _dist(rig.core.setpoint, est)
+        assert d >= d_prev - 1e-9
+        moved += int(res.hold_retreat)
+        d_prev = d
+    assert moved > 0 and d_prev > 1.0
+
+
+def test_hold_retreat_respects_slew_limit():
+    rig, est = _hold_near_target(1.0)
+    prev = rig.core.setpoint
+    for _ in range(12):
+        _, res = rig.step(detect=True)
+        step = _dist(rig.core.setpoint, prev)
+        assert step <= rig.core.cfg.v_max_mps * rig.core.cfg.max_tick_dt_s + 1e-9
+        prev = rig.core.setpoint
+
+
+def test_hold_no_retreat_when_target_far():
+    rig, est = _hold_near_target(offset=5.0)
+    sp = rig.core.setpoint
+    for _ in range(12):
+        _, res = rig.step(detect=True)
+        assert not res.hold_retreat
+    assert rig.core.setpoint == sp
+
+
+def test_hold_no_retreat_with_fewer_than_three_measurements():
+    rig, est = _hold_near_target(1.0)
+    sp = rig.core.setpoint
+    for _ in range(2):
+        _, res = rig.step(detect=True)
+        assert not res.hold_retreat
+    assert rig.core.setpoint == sp
+
+
+def test_hold_no_retreat_without_fresh_measurements():
+    rig, est = _hold_near_target(1.0)
+    rig.run(4, detect=True)
+    rig.run(12, detect=False)   # measurements go stale
+    sp = rig.core.setpoint
+    _, res = rig.step(detect=False)
+    assert not res.hold_retreat and rig.core.setpoint == sp
+
+
+def test_hold_no_retreat_when_pose_stale():
+    rig, est = _hold_near_target(1.0)
+    rig.run(4, detect=True)
+    rig.run(20, detect=True, pose=False)   # pose goes stale
+    sp = rig.core.setpoint
+    rig.run(6, detect=True, pose=False)
+    assert rig.core.setpoint == sp
+
+
+def test_hold_no_retreat_for_other_reasons():
+    rig, est = _hold_near_target(1.0)
+    rig.core.reason = 'jump_reject_persist'
+    sp = rig.core.setpoint
+    for _ in range(6):
+        _, res = rig.step(detect=True)
+        assert not res.hold_retreat
+    assert rig.core.setpoint == sp
+
+
+def test_hold_retreat_stays_in_geofence():
+    rig, est = _hold_near_target(1.0)
+    rig.core.cfg.geofence_m = 0.5   # setpoint is now outside the fence: retreat must refuse
+    sp = rig.core.setpoint
+    for _ in range(12):
+        _, res = rig.step(detect=True)
+        assert not res.hold_retreat
+    assert rig.core.setpoint == sp
+
+
+def test_hold_retreat_not_in_hold_latched():
+    rig, est = _hold_near_target(1.0)
+    rig.core._set(HOLD_LATCHED, 'clock_rewind')
+    sp = rig.core.setpoint
+    rig.run(8, detect=True)
+    assert rig.core.setpoint == sp
