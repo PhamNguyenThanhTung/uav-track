@@ -21,6 +21,7 @@ setup(
     entry_points={
         'console_scripts': [
             'motion_arbiter = uav_follow.motion_arbiter_node:main',
+            'follow_ctl = uav_follow.follow_ctl:main',
         ],
     },
 )
