@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Isolated runtime launcher for the three-person tracking experiment.
 set -o pipefail
+export LC_NUMERIC=C
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SOFTWARE_DIR="$(cd "${PROJECT_DIR}/.." && pwd)/software"

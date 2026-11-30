@@ -37,9 +37,11 @@ public:
       env_initialized = true;
       if (const char * max_s_env = std::getenv("T2D_CONTINUOUS_MAX_S")) {
         if (max_s_env[0] != '\0') {
+          std::string normalized(max_s_env);
+          std::replace(normalized.begin(), normalized.end(), ',', '.');
           char * endptr = nullptr;
-          double parsed = std::strtod(max_s_env, &endptr);
-          if (endptr != max_s_env && *endptr == '\0' && std::isfinite(parsed) && parsed >= 0.0) {
+          double parsed = std::strtod(normalized.c_str(), &endptr);
+          if (endptr != normalized.c_str() && *endptr == '\0' && std::isfinite(parsed) && parsed >= 0.0) {
             continuous_max_s = parsed;
           }
         }
