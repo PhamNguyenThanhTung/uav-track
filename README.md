@@ -134,7 +134,7 @@ From repository root:
 >   TRACKING_STOP_SIM_TIME=262 TRACKING_FOLLOW=shadow simulation/run_tracking_3_people_test.sh   # follow: off | shadow | on
 > python3 plans/evidence/b7/score_follow.py <run_dir>... --mode shadow  # score runs (see plans/evidence/b7/design.md)
 > ```
-> `TRACKING_FOLLOW=on` enables horizontal following (`uav_follow`); it has not passed its acceptance gates (see `PROGRESS.md`). Rebuild first with `colcon build --packages-select uav_follow` after changing `src/uav_follow`; the runner aborts on a stale install. Add `TRACKING_GZ_GUI=true` to open a Gazebo GUI client on the headless server (visual check only).
+> `TRACKING_FOLLOW=on` enables horizontal following (`uav_follow`); it passed its acceptance gates in the simulated scenario only (B7d, see `PROGRESS.md`); it is untested on hardware. Rebuild first with `colcon build --packages-select uav_follow` after changing `src/uav_follow`; the runner aborts on a stale install. Add `TRACKING_GZ_GUI=true` to open a Gazebo GUI client on the headless server (visual check only).
 
 ### Follow on/off (operator)
 

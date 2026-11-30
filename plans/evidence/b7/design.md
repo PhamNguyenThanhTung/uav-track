@@ -568,3 +568,8 @@ Toàn bộ P5 (3 shadow) và P6 (1 baseline, 3 follow, F1–F4) ở một SHA sa
 - **L2 với B và C vẫn còn:** D1 chỉ lùi xa A, vì đó là target đã xác minh. UAV không phản ứng với B hay C. R3 và R4 bảo đảm điều này bằng kịch bản.
 - **Lùi dựa trên estimate trong `HOLD`:** estimate chỉ là median của buffer engage, không qua bộ lọc FOLLOWING. Measurement sai danh tính sẽ làm UAV lùi nhầm hướng, nhưng không làm UAV tiến lại gần ai. M1 đã cho `0` accept sai qua 6 run follow của B7b và B7c.
 - **D2 thu hẹp M3, cần ghi rõ:** D2 làm M3 chỉ đo sau khi hết measurement hợp lệ, thay vì sau accept cuối ở `FOLLOWING`. Đây là thay đổi cách đo đi kèm thay đổi hành vi (D1), không phải nới ngưỡng `0,1 m/s` hay `1,0 m`. Giới hạn: UAV vẫn có thể lùi tối đa `v_max` trong lúc `HOLD` có measurement hợp lệ, và M3 không đo đoạn đó. M2 (khoảng cách tới mọi actor) và R4 là kiểm soát đoạn này.
+
+
+## 15. P7 verdict (2026-11-30)
+
+**B7 ACCEPT (simulation).** Rerun at SHA `a2703ae` (§14.5): G0, S1–S4, M1–M6 and F1–F4 all passed with the §9 thresholds unchanged (`p6_b7d/results.md`). One shadow run was replaced under C7. Scope: the scripted three-person world with color-distinct people. Not shown: hardware, real people, a turning target, avoidance of people other than A in `HOLD` (L2), fewer target dropouts (L1). The diff review was a self-review of `_hold_retreat` and the control refactor; no blocking issue found.

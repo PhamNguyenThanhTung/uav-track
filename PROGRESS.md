@@ -16,10 +16,10 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 
 > Detailed evidence for milestones before B7 (target continuity T0–B6c, failsafe review B0/A7, runner fixes) was removed from the working tree in cleanup commit `53210d2`. It is recoverable from git tag `archive/pre-cleanup-2026-11-30`.
 
-### 2026-11-29 → 2026-11-30: B7 Follow Mode (`uav_follow`) — acceptance NOT yet met
+### 2026-11-29 → 2026-11-30: B7 Follow Mode (`uav_follow`) — ACCEPTED in SITL (B7d, SHA `a2703ae`)
 - Implemented `uav_follow` (`MotionArbiter`: DISABLED / WAIT_TARGET / FOLLOWING / HOLD, 4 m standoff, 8 m geofence) and an opt-in follow path in `altitude_control` (`enable_follow_input`). `TRACKING_FOLLOW=off|shadow|on` in `simulation/run_tracking_3_people_test.sh`; fault injection `TRACKING_FAULT_INJECT=F1..F4` (requires `on`). Design and locked gates: `plans/evidence/b7/design.md`; scenario: `plans/evidence/b7/scenario.md`.
-- Latest runs (B7c, SHA `fb54167`, scored with `plans/evidence/b7/score_follow.py`): shadow 3/3 PASS; fault injection F1–F4 4/4 PASS (diagnostic only); follow runs pass M1 and M3–M6 in 3/3 and M2 in 2/3. Run 1 came within 1.33 m of person A (limit 2.0 m) while the UAV was in `HOLD`. P6 therefore **FAILS**. B7d (retreat in `HOLD`, M3 accept definition) is design-locked in `plans/evidence/b7/design.md` but not yet implemented or run. Scores of the B7c batch are committed under `plans/evidence/b7/`.
-- Known limits: the UAV does not move away from an approaching person while in `HOLD`; `uav_follow` lost the target for 4–6 s at a time during these runs; only a color-distinct target is supported.
+- B7c (SHA `fb54167`) failed M2 (1.33 m to person A in `HOLD`). B7d (D1 retreat from A in `HOLD(loss_timeout)`, D2 M3 counts valid `HOLD` measurements, D3 R4 scenario check) was implemented at `a2703ae` and all gates were rerun at that SHA: shadow 3/3 PASS (one run replaced under C7: 8 IMU gaps), follow 3/3 PASS (min distance to any actor 2.61 / 2.74 / 2.90 m, gate 2.0 m; M1 0 wrong accepts), F1–F4 4/4 PASS. Results: `plans/evidence/b7/p6_b7d/results.md`. The B7 verdict is ACCEPT for the **simulated, scripted three-person scenario** only; the diff review was a self-review (no independent reviewer).
+- Known limits: the margin to the 2.0 m gate is 0.61 m and the R4 model was optimistic in B7c; `HOLD` retreats only from the target, not from other people (L2); perception still drops the target for 0.3–1 s often and `HOLD` spells last seconds (L1); the target must differ in clothing color; actors in the scenario face +X (C1), so target turning is not tested; no real-hardware run exists.
 
 ### 2026-11-18 → 2026-11-25: Target Continuity T0–A6
 - Baseline T0 (`tracking_3_people_20261118T014217Z`): 1,145 accepted target frames, 0 wrong/unknown. Provisional camera continuation (T2B.2/T2C) passed offline but **failed at runtime** (short return at 179.6 s: 0 accepts); it is disabled by default (`camera_provisional_mode:=off`).
@@ -74,13 +74,13 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 - **SITL Reproducibility**: SITL does not reproduce pose truth below 2 cm across runs because of per-run EKF bias (B1: max 9.0 cm / 0.053 rad; XY ≤ 2.2 cm). Compare runs statistically, not pairwise.
 - **GPU Stability**: The RTX 4060 has dropped off the driver twice during runs (2026-11-16, 2026-11-20); record `nvidia-smi` before and after each SITL run.
 - **SITL Failsafes**: Since commit `57ae756`, `simulation/run_tracking_3_people_test.sh` (all tracking evaluation captures) runs stock PX4 failsafes like `run_live_demo.py` and `verify_sitl.py`: private PX4 runtime without the local `4001_gz_x500.post`, `PX4_PARAM_*` stripped, a GCS heartbeat (`simulation/gcs_heartbeat.py`), and asserted `NAV_DLL_ACT=2`, `COM_RCL_EXCEPT=0`. Fault injection (killing `altitude_control` in hover) gave Offboard loss → RTL in 12 ms → landed and disarmed in RTL (N = 1). Tracking captures before `57ae756` ran with `NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`; no failsafe fired in them before cleanup. `launch_simulation.sh` still boots the shared build directory, where the untracked `.post` and the persisted `parameters.bson` keep those relaxed values. The runner cleanup stops the controller 1 s before Land, so the stock Offboard-loss failsafe briefly fires at the end of each run (benign, at home). Review: B0, A7 verdict.
-- **Follow Mode Not Accepted**: Horizontal following (`TRACKING_FOLLOW=on`) exists but failed its P6 acceptance gate (see B7 above). The default and all baseline captures hover at takeoff coordinates and command gimbal pitch and yaw only.
+- **Follow Mode, SITL only**: Horizontal following (`TRACKING_FOLLOW=on`) passed its B7d acceptance gates in the simulated scenario (see B7 above); it is opt-in and untested on hardware or with real people. The default and all baseline captures hover at takeoff coordinates and command gimbal pitch and yaw only.
 
 ---
 
 ## Next Steps
 
-1. **B7d**: design a response for an approaching person while in `HOLD`, and investigate the 4–6 s target-loss spells; then re-run P5 and P6 at one SHA. Commit the B7c scores first.
+1. **Perception target loss (L1)**: reduce the 0.3–1 s dropouts of person A (weak ReID at oblique view) in a separate step; B7d only made `HOLD` safer.
 2. **Camera Viewing Check**: In the simulator, compare `/custom_x500/camera/image_raw` with `/yolo/annotated_image` in `rqt_image_view` under the same scene before changing the pipeline.
 3. **Real-hardware prerequisites**: test perception on real overhead video, add operator target selection and an RC-override-aware Follow on/off control, and split `sim` and `real` configuration profiles. None of these exist yet.
 4. **Roadmap**: [next-phase roadmap spec](plans/next-phase-roadmap-spec.md).
