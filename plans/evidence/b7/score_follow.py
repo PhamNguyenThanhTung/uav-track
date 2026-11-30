@@ -490,7 +490,9 @@ def m3_loss_events(accept_times, uav_track, following_intervals, gap_s=2.0, sett
         eff_end = min(a1, track_end) if math.isinf(a1) else a1
         if eff_end - a0 < gap_s:
             continue
-        seg_end = min(a1, a0 + window_s)
+        # design 9 M3: measure until FOLLOWING again (B7c scorer fix: was next accept) or 5 s
+        refollow = min((st for st, _ in following_intervals if st > a0), default=float("inf"))
+        seg_end = min(a1, a0 + window_s, refollow)
         seg = [p for p in uav_track if a0 <= p[0] <= seg_end]
         if len(seg) < 2:
             events.append({"t_last_accept": a0, "displacement_m": float("nan"),
@@ -499,7 +501,9 @@ def m3_loss_events(accept_times, uav_track, following_intervals, gap_s=2.0, sett
         disp = max(math.hypot(p[1] - seg[0][1], p[2] - seg[0][2]) for p in seg)
         late = [p for p in seg if p[0] >= a0 + settle_s]
         if len(late) < 2:
-            if seg_end > a0 + settle_s:
+            # a late window shorter than 0.5 s is below the speed-averaging window, so it
+            # is vacuous; a longer one with < 2 samples is missing data and fails
+            if seg_end > a0 + settle_s + 0.5:
                 late_speed = float("nan")
             else:
                 late_speed = 0.0

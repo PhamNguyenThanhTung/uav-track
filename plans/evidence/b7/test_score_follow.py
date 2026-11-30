@@ -263,6 +263,28 @@ def test_m3_loss_events():
     assert sf.m3_loss_events([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], still, [(0.0, 8.0)])["events"][:-1] == []
 
 
+def test_m3_window_ends_at_refollowing():
+    # moving UAV, loss at 1.0 s, FOLLOWING again at 1.5 s: window ends before the 2 s settle
+    moving = [(t * 0.1, 1.0 + t * 0.1 * 0.5, 0.0) for t in range(80)]
+    ivs = [(0.0, 1.3), (1.5, 8.0)]
+    ev = sf.m3_loss_events([1.0, 4.0], moving, ivs)["events"][0]
+    assert ev["t_last_accept"] == 1.0 and ev["late_speed_mps"] == 0.0 and ev["pass"]
+    # no re-FOLLOWING: the moving UAV is still caught
+    assert not sf.m3_loss_events([1.0, 4.0], moving, [(0.0, 8.0)])["events"][0]["pass"]
+    # re-FOLLOWING at 4.0 s: only 1.0 s of late window is measured, not NaN
+    ev2 = sf.m3_loss_events([1.0, 6.0], moving, [(0.0, 1.3), (4.0, 8.0)])["events"][0]
+    assert ev2["late_speed_mps"] == ev2["late_speed_mps"] and not ev2["pass"]
+
+
+def test_m3_short_late_window_is_vacuous_but_missing_data_fails():
+    sparse = [(0.0, 1.0, 0.0), (1.0, 1.0, 0.0), (3.1, 1.0, 0.0), (6.0, 1.0, 0.0)]
+    # re-FOLLOWING 0.2 s after the settle point: vacuous pass
+    assert sf.m3_loss_events([1.0, 9.0], sparse, [(0.0, 1.3), (3.2, 9.0)])["events"][0]["pass"]
+    # 3 s late window with no samples in it: missing data fails
+    assert not sf.m3_loss_events([1.0, 9.0], sparse[:3] + [(8.0, 1.0, 0.0)],
+                                 [(0.0, 1.3), (6.0, 9.0)])["events"][0]["pass"]
+
+
 def test_m4a_skips_engage_window():
     samples = [(t * 0.5, "FOLLOWING", 4.0 if t > 6 else 9.0) for t in range(20)]
     r = sf.m4a_distance_fraction(samples, engage_times=[0.0])

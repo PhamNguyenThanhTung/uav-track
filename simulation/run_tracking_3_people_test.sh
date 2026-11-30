@@ -70,6 +70,17 @@ export PX4_GZ_WORLD="${WORLD_NAME}" PX4_GZ_MODEL_NAME=custom_x500_gimbal_down
 # Enforce stock PX4 failsafes (B0/A7): strip any inherited PX4_PARAM_* overrides.
 while IFS= read -r n; do unset "$n"; done < <(compgen -e | grep '^PX4_PARAM_' || true)
 
+# B7c: follow runs execute the installed uav_follow, so a stale install silently runs old code.
+if [[ "${FOLLOW_MODE}" != off ]]; then
+    for f in "${PROJECT_DIR}"/src/uav_follow/uav_follow/*.py; do
+        inst="$(ls "${PROJECT_DIR}"/install/uav_follow/lib/python3*/site-packages/uav_follow/"$(basename "${f}")" 2>/dev/null | head -1)"
+        if [[ -z "${inst}" ]] || ! cmp -s "${f}" "${inst}"; then
+            echo "ERROR: installed uav_follow differs from src ($(basename "${f}")); run: colcon build --packages-select uav_follow" >&2
+            exit 3
+        fi
+    done
+fi
+
 RUN_ID="tracking_3_people_$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${PROJECT_DIR}/evaluation/results/runs/${RUN_ID}"
 mkdir -p "${OUT}"

@@ -491,6 +491,15 @@ Cũng với C2 + C3 + C5: clearance B `3,40 m`, C `5,40 m`; UAV xa reference nh�
 - `scenario_check.py`: R1 có test với một trajectory cố ý vi phạm; R2 có test cho phần đếm báo cáo.
 - C7: scorer đếm đúng khoảng trống trên một chuỗi timestamp tổng hợp, và một run không hợp lệ không được tính PASS.
 
+### 13.5a Sửa bổ sung sau lượt chạy B7c đầu (2026-11-30)
+
+Lượt chạy B7c đầu (11 run, SHA `25549ba`) **không hợp lệ** và không dùng làm bằng chứng: gói `install/uav_follow` chưa được build lại nên mọi run chạy mã arbiter của B7b (không có C3, C4, C5-arbiter). Hai sửa, không đổi ngưỡng nào ở §9:
+
+- **Runner:** với `TRACKING_FOLLOW != off`, dừng (exit 3) nếu `install/uav_follow` khác `src/uav_follow`.
+- **Scorer M3:** cửa sổ đo kết thúc khi arbiter vào `FOLLOWING` lại (đúng câu chữ §9: "tới lúc `FOLLOWING` lại hoặc hết 5 s"), không phải ở accept hợp lệ kế tiếp như trước. Cửa sổ sau mốc 2 s ngắn hơn 0,5 s (dưới cửa sổ trung bình tốc độ) coi là rỗng và đạt. Cửa sổ dài hơn mà thiếu mẫu vẫn fail.
+
+Hai thay đổi này chỉ sửa cách đo cho khớp §9. Chúng được khoá trước khi chạy lại, và không chấm lại run nào đã có.
+
 ### 13.5 Chạy lại
 
 Mọi run dùng một code SHA, ghi ở đầu P5, sau commit khoá §13:
