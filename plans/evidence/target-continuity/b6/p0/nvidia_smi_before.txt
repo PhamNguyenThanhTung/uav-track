@@ -1,2 +1,0 @@
-timestamp, name, driver_version, memory.used [MiB], memory.total [MiB]
-2026/11/25 10:02:23.390, NVIDIA GeForce RTX 4060 Laptop GPU, 580.178.04, 13 MiB, 8188 MiB
