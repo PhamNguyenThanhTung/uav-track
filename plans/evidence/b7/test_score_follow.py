@@ -55,8 +55,7 @@ def _snap_rec(t, uav_ned, a_ned, b_ned=(-5.0, -5.0), c_ned=(-5.0, 5.0),
         "actual": t,
         "entities": {
             "custom_x500_gimbal_down": {
-                "position": [uav_ned[1], uav_ned[0] + sf.UAV_ENU_SPAWN_Y,
-                             uav_h - sf.UAV_BASE_LINK_Z_OFFSET]
+                "position": [uav_ned[1], uav_ned[0] + sf.UAV_ENU_SPAWN_Y, uav_h]
             },
             "person_a": {"position": ned_to_enu(*a_ned)},
             "person_b": {"position": ned_to_enu(*b_ned)},
@@ -266,7 +265,7 @@ def test_parse_pose_trace(tmp_path):
     p.write_text(
         'header {\n  stamp {\n    sec: 4\n    nsec: 500000000\n  }\n}\n'
         'pose {\n  name: "custom_x500_gimbal_down"\n  id: 8\n  position {\n    x: 1.0\n'
-        '    y: 1.0\n    z: 2.76\n  }\n  orientation {\n    x: 0.0\n    w: 1\n  }\n}\n'
+        '    y: 1.0\n    z: 3.00\n  }\n  orientation {\n    x: 0.0\n    w: 1\n  }\n}\n'
         'pose {\n  name: "other"\n  position {\n    x: 9\n  }\n  orientation {\n    w: 1\n  }\n}\n')
     out = sf.parse_pose_trace(p)
     assert len(out) == 1
@@ -632,4 +631,33 @@ def test_load_applied_xy_formats(tmp_path):
         encoding="utf-8",
     )
     assert sf.load_applied_xy(d2) == [(12.5, 2.0, 1.5, "wall")]
+
+
+def test_uav_height_no_base_link_double_offset(tmp_path):
+    """custom_x500_gimbal_down origin IS base_link; z=3.00 m must not gain +0.24 m."""
+    snaps = tmp_path / "world_snapshots.jsonl"
+    _write_snapshots(snaps, [
+        {
+            "actual": 45.0,
+            "wall_ns": 45_000_000_000,
+            "entities": {
+                "custom_x500_gimbal_down": {"position": [0.5, -1.0, 3.00]},
+                "person_a": {"position": [0.0, 2.0, 1.0]},
+            },
+        },
+    ])
+    loaded = sf.load_world_snapshots(snaps)
+    assert len(loaded["uav"]) == 1
+    assert loaded["uav"][0] == (45.0, 1.0, 0.5, 3.00)
+
+    pose_trace = tmp_path / "actor_pose_trace.log"
+    pose_trace.write_text(
+        "header {\n  stamp {\n    sec: 45\n    nsec: 0\n  }\n}\n"
+        "pose {\n  name: \"custom_x500_gimbal_down\"\n"
+        "  position {\n    x: 0.5\n    y: -1.0\n    z: 3.00\n  }\n"
+        "  orientation {\n    w: 1.0\n  }\n}\n",
+        encoding="utf-8",
+    )
+    assert sf.parse_pose_trace(pose_trace) == [(45.0, 1.0, 0.5, 3.00)]
+
 

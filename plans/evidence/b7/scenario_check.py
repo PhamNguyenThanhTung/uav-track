@@ -398,16 +398,10 @@ ACTOR_TEMPLATE = """    <actor name="{name}">
 def actor_xml(name):
     wp = TRAJ[name]
     lines = []
-    for i, (t, x, y) in enumerate(wp):
-        # Face the direction of the next move; keep the last heading when stationary.
-        j = i
-        yaw = 0.0
-        while j + 1 < len(wp):
-            dx, dy = wp[j + 1][1] - x, wp[j + 1][2] - y
-            if math.hypot(dx, dy) > 1e-6:
-                yaw = math.atan2(dy, dx)
-                break
-            j += 1
+    # Fixed yaw=0.0 (matching target_reacquisition_test.sdf) prevents Gazebo from
+    # snapping the actor mesh 90 deg while stationary between orthogonal segments.
+    yaw = 0.0
+    for t, x, y in wp:
         lines.append(
             f"          <waypoint>\n            <time>{t:.1f}</time>\n"
             f"            <pose>{x:.3f} {y:.3f} {Z:.3f} 0 0 {yaw:.4f}</pose>\n          </waypoint>")

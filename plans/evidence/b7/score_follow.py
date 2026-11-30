@@ -35,7 +35,6 @@ GEOFENCE_M = 8.0
 MIN_DISTANCE_M = 2.5
 STOP_TIME_S = 262.0
 UAV_ENU_SPAWN_Y = -2.0  # NED N = y_enu - spawn_y
-UAV_BASE_LINK_Z_OFFSET = 0.24
 RTF_MIN = 0.9
 
 NAV_OFFBOARD = 14
@@ -108,7 +107,7 @@ def _extract_wall_seconds(mapping):
 
 def load_world_snapshots(path):
     """Load real ENU poses of person_a/b/c and UAV from world_snapshots.jsonl,
-    converted to PX4 local NED (plus base_link height above ground for UAV)."""
+    converted to PX4 local NED (model origin is already base_link height above ground)."""
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Missing required ground truth file: {path}")
@@ -141,18 +140,14 @@ def load_world_snapshots(path):
                     if math.isfinite(px) and math.isfinite(py):
                         n, e = enu_to_ned(px, py)
                         actors[name].append((t, n, e))
-            u_ent = entities.get("custom_x500_gimbal_down")
-            z_off = UAV_BASE_LINK_Z_OFFSET
-            if not u_ent:
-                u_ent = entities.get("base_link")
-                z_off = 0.0
+            u_ent = entities.get("custom_x500_gimbal_down") or entities.get("base_link")
             if u_ent and "position" in u_ent and len(u_ent["position"]) >= 3:
                 ux, uy, uz = (float(u_ent["position"][0]),
                               float(u_ent["position"][1]),
                               float(u_ent["position"][2]))
                 if math.isfinite(ux) and math.isfinite(uy) and math.isfinite(uz):
                     n, e = enu_to_ned(ux, uy)
-                    uav.append((t, n, e, uz + z_off))
+                    uav.append((t, n, e, uz))
     for name in actors:
         actors[name].sort(key=lambda p: p[0])
     uav.sort(key=lambda p: p[0])
@@ -594,7 +589,7 @@ def read_csv(path):
 
 def parse_pose_trace(path, model="custom_x500_gimbal_down"):
     """Return [(sim_t, N, E, height_above_ground)] for the UAV model from a pose/info text
-    trace. The model pose z is the spawn offset; base_link sits 0.24 m above it."""
+    trace. In Gazebo, custom_x500_gimbal_down's model origin is already base_link."""
     out = []
     sec = t = None
     in_model = in_orient = False
@@ -618,7 +613,7 @@ def parse_pose_trace(path, model="custom_x500_gimbal_down"):
             elif in_model and in_orient and s == "}":
                 if t is not None and pos:
                     n, e = enu_to_ned(pos.get("x", 0.0), pos.get("y", 0.0))
-                    out.append((t, n, e, pos.get("z", 0.0) + UAV_BASE_LINK_Z_OFFSET))
+                    out.append((t, n, e, pos.get("z", 0.0)))
                 in_model = in_orient = False
             elif in_model and not in_orient and s[:2] in ("x:", "y:", "z:"):
                 pos[s[0]] = float(s.split()[1])
