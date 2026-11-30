@@ -590,6 +590,14 @@ TEST_F(AltitudeControlTest, FollowRejectsBadSetpoints)
   EXPECT_TRUE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 2000), t));
   EXPECT_FALSE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 1999), t));  // stamp regress
   EXPECT_TRUE(node->handle_follow_setpoint(make_sp(1.0, 0.0, 2000), t));   // equal stamp ok
+  // Short gap (< 2 * follow_timeout_s / 1.0 s) still rejects backwards stamp.
+  EXPECT_FALSE(node->handle_follow_setpoint(
+      make_sp(1.0, 0.0, 1500), t + std::chrono::milliseconds(300)));
+  // After an outage > max(1.0, 2 * follow_timeout_s), a new stamp epoch is accepted.
+  EXPECT_TRUE(node->handle_follow_setpoint(
+      make_sp(1.5, 0.0, 1500), t + std::chrono::milliseconds(1200)));
+  EXPECT_FALSE(node->handle_follow_setpoint(
+      make_sp(1.5, 0.0, 1400), t + std::chrono::milliseconds(1250)));
 }
 
 TEST_F(AltitudeControlTest, FollowSpeedLimitedAndConvergesWithoutOvershoot)

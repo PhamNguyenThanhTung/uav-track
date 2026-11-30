@@ -59,13 +59,26 @@ def test_bearing_yaw_round_trip_and_look_azimuth(beta):
 
 
 def test_body_tilt_shifts_projection_in_expected_direction():
-    base = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], 1.6733, -1.5708, 0.91, 0.24)
-    pitched = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], 1.6733, -1.5708, 0.91,
-                                   0.24, pitch_body=math.radians(5))
-    rolled = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], 1.6733, -1.5708, 0.91,
-                                  0.24, roll_body=math.radians(5))
-    assert np.linalg.norm((pitched - base)[:2]) > 0.2
-    assert np.linalg.norm((rolled - base)[:2]) > 0.2
+    heading = 1.6733
+    base = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], heading, -1.5708, 0.91, 0.24)
+    fwd = np.array([math.cos(heading), math.sin(heading)])
+    look_dir = base[:2] / np.linalg.norm(base[:2])
+
+    pitch_pos = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], heading, -1.5708, 0.91,
+                                     0.24, pitch_body=math.radians(5))
+    pitch_neg = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], heading, -1.5708, 0.91,
+                                     0.24, pitch_body=math.radians(-5))
+    roll_pos = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], heading, -1.5708, 0.91,
+                                    0.24, roll_body=math.radians(5))
+    roll_neg = geo.project_bbox_ned([600, 300, 680, 360], [0, 0, -3.0], heading, -1.5708, 0.91,
+                                    0.24, roll_body=math.radians(-5))
+
+    # Nose up (+pitch) tilts downward ray forward along body +X; nose down (-pitch) shifts opposite.
+    assert float((pitch_pos - base)[:2] @ fwd) > 0.2
+    assert float((pitch_neg - base)[:2] @ fwd) < -0.2
+    # Right wing down (+roll) lifts left-looking gimbal ray shallower (farther); -roll shifts closer.
+    assert float((roll_pos - base)[:2] @ look_dir) > 0.5
+    assert float((roll_neg - base)[:2] @ look_dir) < -0.5
 
 
 def test_quaternion_roll_pitch():

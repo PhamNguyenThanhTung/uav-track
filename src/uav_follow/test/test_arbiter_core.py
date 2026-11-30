@@ -4,7 +4,7 @@ import pytest
 
 from uav_follow import geometry as geo
 from uav_follow.arbiter_core import (
-    DISABLED, FOLLOWING, HOLD, HOLD_LATCHED, WAIT_TARGET, ArbiterConfig, MotionArbiter)
+    DISABLED, FOLLOWING, HOLD, HOLD_LATCHED, WAIT_TARGET, ArbiterConfig, MotionArbiter, _interp)
 
 HEADING = 1.6733
 YAW, PITCH = -1.5708, 0.9
@@ -466,3 +466,179 @@ def test_target_closer_than_min_distance_only_allows_retreat():
         assert after >= before - 1e-9
         before = after
     assert after > 1.5
+
+
+# ---------------- P3 coverage additions ----------------
+def test_gimbal_interpolation_varying_angles_and_hold_last():
+    core = MotionArbiter(make_cfg(gimbal_lag_s=0.15))
+    core.on_pose(10.0, 0.0, 0.0, -3.0, HEADING)
+    core.on_pose(10.1, 0.0, 0.0, -3.0, HEADING)
+    core.on_attitude(10.0, 0.0, 0.0)
+    core.on_attitude(10.1, 0.0, 0.0)
+    core.on_gimbal_yaw(10.0, -1.80)
+    core.on_gimbal_yaw(10.1, -1.40)
+    core.on_gimbal_pitch(10.0, 0.80)
+    core.on_gimbal_pitch(10.1, 1.00)
+
+    # now=10.18 -> tau = 10.03 (30% between 10.0 and 10.1)
+    meas = core.on_detection(10.18, 10.05, [BBOX])
+    assert meas.valid
+    assert meas.yaw_used == pytest.approx(-1.68, abs=1e-9)
+    assert meas.pitch_used == pytest.approx(0.86, abs=1e-9)
+    expected = geo.project_bbox_ned(BBOX, UAV, HEADING, -1.68, 0.86, 0.24)
+    assert meas.est_raw == pytest.approx((expected[0], expected[1]), abs=1e-6)
+
+    # now=10.30 -> tau = 10.15 (> last sample 10.1): holds last gimbal command
+    core.on_pose(10.20, 0.0, 0.0, -3.0, HEADING)
+    core.on_attitude(10.20, 0.0, 0.0)
+    core.on_pose(10.30, 0.0, 0.0, -3.0, HEADING)
+    core.on_attitude(10.30, 0.0, 0.0)
+    meas_hold = core.on_detection(10.30, 10.20, [BBOX])
+    assert meas_hold.valid
+    assert meas_hold.yaw_used == pytest.approx(-1.40, abs=1e-9)
+    assert meas_hold.pitch_used == pytest.approx(1.00, abs=1e-9)
+
+    # Gimbal joint interpolation must be linear in joint space (no wrap across +/-pi).
+    assert _interp([(0.0, -3.0), (1.0, 3.0)], 0.5) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_pose_heading_interpolates_across_pi():
+    core = MotionArbiter(make_cfg())
+    core.on_gimbal_yaw(10.0, YAW)
+    core.on_gimbal_pitch(10.0, PITCH)
+    core.on_pose(10.00, 0.0, 0.0, -3.0, 3.0)
+    core.on_pose(10.05, 0.0, 0.0, -3.0, -3.0)
+    core.on_attitude(10.00, 0.0, 0.0)
+    core.on_attitude(10.05, 0.0, 0.0)
+
+    # Midpoint t_src=10.025 between +3.0 and -3.0 rad must wrap shortest way through +-pi.
+    meas = core.on_detection(10.16, 10.025, [BBOX])
+    assert meas.valid
+    expected_pi = geo.project_bbox_ned(BBOX, UAV, math.pi, YAW, PITCH, 0.24)
+    wrong_zero = geo.project_bbox_ned(BBOX, UAV, 0.0, YAW, PITCH, 0.24)
+    assert meas.est_raw == pytest.approx((expected_pi[0], expected_pi[1]), abs=1e-6)
+    assert math.hypot(meas.est_raw[0] - wrong_zero[0], meas.est_raw[1] - wrong_zero[1]) > 1.0
+
+
+def test_reenable_after_latch_preserves_held_setpoint():
+    rig = Rig().follow()
+    # Smaller y2 places target ~7 m away so desired moves > 2 m from center.
+    far_bbox = (600.0, 180.0, 680.0, 280.0)
+    rig.run(120, bbox=far_bbox)
+    sp_before = rig.core.setpoint
+    assert math.hypot(*sp_before) > 0.5  # moved away from center
+
+    res = rig.core.tick(rig.t - 5.0)
+    assert res.state == HOLD_LATCHED
+    assert rig.core.enable(False, rig.t)[0]
+    ok, _ = rig.core.enable(True, rig.t)
+    assert ok and rig.core.state == WAIT_TARGET
+    assert rig.core.setpoint == pytest.approx(sp_before, abs=1e-9)
+    assert rig.core.tick(rig.t + 0.02).publish_xy == pytest.approx(sp_before, abs=1e-9)
+
+
+def test_enable_when_uav_displaced_initializes_to_clamped_uav_position():
+    # First enable when UAV is near center (<= 0.5 m) still uses exact geofence center.
+    rig_near = Rig()
+    rig_near.uav = [0.3, -0.3, -3.0]
+    rig_near.feed_sensors()
+    assert rig_near.enable()[0]
+    assert rig_near.core.setpoint == (0.0, 0.0)
+
+    # First enable when UAV is displaced (> 0.5 m) initializes to UAV position, clamped in fence.
+    rig_far = Rig(geofence_m=8.0)
+    rig_far.uav = [3.0, -2.0, -3.0]
+    rig_far.feed_sensors()
+    assert rig_far.enable()[0]
+    assert rig_far.core.setpoint == pytest.approx((3.0, -2.0), abs=1e-9)
+
+    rig_out = Rig(geofence_m=8.0)
+    rig_out.uav = [10.0, 0.0, -3.0]
+    rig_out.feed_sensors()
+    assert rig_out.enable()[0]
+    assert rig_out.core.setpoint == pytest.approx((8.0, 0.0), abs=1e-9)
+
+    # Re-enable after UAV moved while disabled from WAIT_TARGET also tracks displaced position.
+    rig_moved = Rig()
+    assert rig_moved.enable()[0]
+    assert rig_moved.core.enable(False, rig_moved.t)[0]
+    rig_moved.uav = [2.5, 1.0, -3.0]
+    rig_moved.feed_sensors()
+    assert rig_moved.enable()[0]
+    assert rig_moved.core.setpoint == pytest.approx((2.5, 1.0), abs=1e-9)
+
+
+def test_stale_engage_buffer_is_rejected_and_cleared():
+    rig = Rig()
+    assert rig.enable()[0]
+    # Accumulate engage_frames detections without calling tick yet.
+    for _ in range(rig.core.cfg.engage_frames):
+        rig.t += 0.0333
+        rig.feed_sensors()
+        meas = rig.core.on_detection(rig.t, rig.t - 0.03, [BBOX])
+        assert meas.valid
+    assert len(rig.core._engage) == rig.core.cfg.engage_frames
+
+    # Advance past engage_max_gap_s (0.15 s) with fresh pose but no new detection.
+    rig.t += 0.20
+    rig.feed_sensors()
+    res = rig.core.tick(rig.t)
+    assert res.state == WAIT_TARGET
+    assert len(rig.core._engage) == 0
+
+    # Same protection applies when recovering from HOLD.
+    rig2 = Rig().follow()
+    rig2.run(20, detect=False)
+    assert rig2.core.state == HOLD
+    for _ in range(rig2.core.cfg.engage_frames):
+        rig2.t += 0.0333
+        rig2.feed_sensors()
+        assert rig2.core.on_detection(rig2.t, rig2.t - 0.03, [BBOX]).valid
+    rig2.t += 0.20
+    rig2.feed_sensors()
+    res2 = rig2.core.tick(rig2.t)
+    assert res2.state == HOLD
+    assert len(rig2.core._engage) == 0
+
+
+def test_clock_watchdog_enters_hold_and_preserves_setpoint():
+    rig = Rig()
+    # Ignored when DISABLED.
+    assert rig.core.update_clock_watchdog(rig.t, 0.0) is None
+    assert rig.core.update_clock_watchdog(rig.t, 10.0) is None
+    assert rig.core.state == DISABLED
+
+    rig.follow()
+    rig.run(40)
+    frozen = rig.core.setpoint
+
+    # While sim_now advances, steady time advance does not trip watchdog.
+    steady = 100.0
+    assert rig.core.update_clock_watchdog(rig.t, steady) is None
+    rig.step()
+    steady += 0.25
+    assert rig.core.update_clock_watchdog(rig.t, steady) is None
+    assert rig.core.state == FOLLOWING
+
+    # Freeze sim_now for > loss_timeout_s (0.3 s) -> HOLD ('clock_stale') with frozen setpoint.
+    assert rig.core.update_clock_watchdog(rig.t, steady + 0.20) is None
+    assert rig.core.state == FOLLOWING
+    res = rig.core.update_clock_watchdog(rig.t, steady + 0.35)
+    assert res is not None
+    assert res.state == HOLD and res.reason == 'clock_stale'
+    assert res.publish_xy == frozen
+    assert rig.core.setpoint == frozen
+    # Repeated watchdog ticks while still frozen do not re-emit transitions.
+    assert rig.core.update_clock_watchdog(rig.t, steady + 0.60) is None
+
+    # Resuming /clock + engage_frames valid detections recovers back to FOLLOWING.
+    rig.step()
+    assert rig.core.update_clock_watchdog(rig.t, steady + 0.65) is None
+    rig.run(11)
+    assert rig.core.state == FOLLOWING
+
+    # Watchdog must never override HOLD_LATCHED.
+    rig.core.tick(rig.t - 5.0)
+    assert rig.core.state == HOLD_LATCHED
+    assert rig.core.update_clock_watchdog(rig.t - 5.0, steady + 5.0) is None
+    assert rig.core.state == HOLD_LATCHED

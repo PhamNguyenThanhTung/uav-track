@@ -74,9 +74,14 @@ if [ ! -x "${GZ_LAUNCH_SCRIPT}" ]; then
 fi
 
 BRIDGE_CONFIG="${BRIDGE_CONFIG:-${PROJECT_DIR}/config/sim/ros_gz_bridge.yaml}"
+CLOCK_BRIDGE_CONFIG="${CLOCK_BRIDGE_CONFIG:-${PROJECT_DIR}/config/sim/clock_bridge.yaml}"
 export WORLD_FILE="${WORLD_FILE:-${PROJECT_DIR}/simulation/worlds/gimbal_test.sdf}"
 if [ ! -f "${BRIDGE_CONFIG}" ]; then
     echo "ERROR: Bridge config file not found at ${BRIDGE_CONFIG}"
+    exit 1
+fi
+if [ ! -f "${CLOCK_BRIDGE_CONFIG}" ]; then
+    echo "ERROR: Clock bridge config file not found at ${CLOCK_BRIDGE_CONFIG}"
     exit 1
 fi
 if [ ! -f "${WORLD_FILE}" ]; then
@@ -236,7 +241,11 @@ echo "      Model '${GZ_MODEL}' verified."
 # ------------------------------------------------------------------------------
 # 3. Start ROS-Gazebo Parameter Bridge
 # ------------------------------------------------------------------------------
-echo "[3/4] Starting ROS-Gazebo parameter bridge..."
+echo "[3/4] Starting ROS-Gazebo clock and parameter bridges..."
+ros2 run ros_gz_bridge parameter_bridge \
+    --ros-args -r __node:=clock_bridge -p config_file:="${CLOCK_BRIDGE_CONFIG}" > /dev/null 2>&1 &
+CLOCK_BRIDGE_PID=$!
+PIDS+=("${CLOCK_BRIDGE_PID}")
 env FASTRTPS_DEFAULT_PROFILES_FILE="${FASTDDS_DEFAULT_PROFILES_FILE:-${FASTRTPS_DEFAULT_PROFILES_FILE:-${PROJECT_DIR}/src/uav_perception/config/fastdds_images.xml}}" \
     ros2 run ros_gz_bridge parameter_bridge \
     --ros-args -p config_file:="${BRIDGE_CONFIG}" > /dev/null 2>&1 &
@@ -244,6 +253,10 @@ BRIDGE_PID=$!
 PIDS+=("${BRIDGE_PID}")
 sleep 1
 
+if ! kill -0 "${CLOCK_BRIDGE_PID}" 2>/dev/null; then
+    echo "ERROR: ROS-Gazebo clock bridge failed to start."
+    exit 1
+fi
 if ! kill -0 "${BRIDGE_PID}" 2>/dev/null; then
     echo "ERROR: ROS-Gazebo parameter bridge failed to start."
     exit 1
@@ -252,6 +265,10 @@ fi
 echo "      Waiting for ROS simulation clock and camera topics..."
 BRIDGE_TIMEOUT=15
 while [ ${BRIDGE_TIMEOUT} -gt 0 ]; do
+    if ! kill -0 "${CLOCK_BRIDGE_PID}" 2>/dev/null; then
+        echo "ERROR: ROS-Gazebo clock bridge process exited unexpectedly."
+        exit 1
+    fi
     if ! kill -0 "${BRIDGE_PID}" 2>/dev/null; then
         echo "ERROR: ROS-Gazebo bridge process exited unexpectedly."
         exit 1

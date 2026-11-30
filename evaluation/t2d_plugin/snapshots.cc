@@ -3,6 +3,8 @@
 #include <gz/sim/components/Name.hh>
 #include <gz/sim/components/Pose.hh>
 #include <gz/plugin/Register.hh>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <vector>
@@ -16,6 +18,8 @@ class Snapshots : public gz::sim::System, public gz::sim::ISystemPostUpdate
   std::size_t next = 0;
   std::vector<double> planned{0, 39, 40, 42, 50, 62, 66, 82, 102, 162, 188, 236};
   double last_continuous = -1.0;
+  double continuous_max_s = 40.0;
+  bool env_initialized = false;
 
   struct EntityHist {
     double time = -1.0;
@@ -29,6 +33,18 @@ public:
                   const gz::sim::EntityComponentManager &ecm) override
   {
     if (info.paused) return;
+    if (!env_initialized) {
+      env_initialized = true;
+      if (const char * max_s_env = std::getenv("T2D_CONTINUOUS_MAX_S")) {
+        if (max_s_env[0] != '\0') {
+          char * endptr = nullptr;
+          double parsed = std::strtod(max_s_env, &endptr);
+          if (endptr != max_s_env && *endptr == '\0' && std::isfinite(parsed) && parsed >= 0.0) {
+            continuous_max_s = parsed;
+          }
+        }
+      }
+    }
     double time = std::chrono::duration<double>(info.simTime).count();
 
     bool is_planned = false;
@@ -38,7 +54,7 @@ public:
       current_planned = planned[next++];
     }
 
-    bool is_continuous = (time <= 40.0 && (last_continuous < 0 || time - last_continuous >= 0.05 - 1e-9));
+    bool is_continuous = (time <= continuous_max_s + 1e-9 && (last_continuous < 0 || time - last_continuous >= 0.05 - 1e-9));
     if (is_continuous) {
       last_continuous = time;
     }
@@ -47,9 +63,13 @@ public:
 
     if (!output.is_open())
     {
-      auto directory = std::getenv("T2D_OUT");
-      if (!directory) return;
+      const char * directory = std::getenv("SNAPSHOTS_OUT");
+      if (!directory || directory[0] == '\0') {
+        directory = std::getenv("T2D_OUT");
+      }
+      if (!directory || directory[0] == '\0') return;
       output.open(std::string(directory) + "/world_snapshots.jsonl");
+      if (!output.is_open()) return;
     }
     output.precision(17);
     output << "{\"planned\":";
@@ -58,8 +78,10 @@ public:
     } else {
       output << "null";
     }
+    const auto wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::steady_clock::now().time_since_epoch()).count();
     output << ",\"continuous\":" << (is_continuous ? "true" : "false")
-           << ",\"actual\":" << time << ",\"entities\":{";
+           << ",\"actual\":" << time << ",\"wall_ns\":" << wall_ns << ",\"entities\":{";
 
     bool first = true;
     ecm.Each<gz::sim::components::Name>(

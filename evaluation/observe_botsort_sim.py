@@ -16,6 +16,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rcl_interfaces.srv import SetParameters
+from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import Image
 from std_msgs.msg import Float64, Float64MultiArray, String
 from vision_msgs.msg import Detection2DArray
@@ -219,9 +220,15 @@ class ProductionObserver(Node):
         self.create_subscription(Float64MultiArray, args.telemetry_topic, self.telemetry_cb, reliable)
         if args.guard_debug:
             self.create_subscription(String, '/yolo/guard_debug', self.debug_cb, reliable)
+        if getattr(args, "stop_on_clock", False):
+            self.create_subscription(Clock, "/clock", self.clock_cb, qos)
         self.yaw_pub = self.create_publisher(Float64, args.yaw_topic, 10)
         self.timer = self.create_timer(.1, self.tick)
         self.get_logger().info("Observing production /yolo BoT-SORT outputs; no detector/tracker is run here.")
+
+    def clock_cb(self, msg):
+        sim_t = float(msg.clock.sec) + float(msg.clock.nanosec) * 1e-9
+        self.last_sim_time = max(self.last_sim_time, sim_t)
 
     def _slot(self, ns):
         if len(self.pending) > 120:
@@ -632,6 +639,8 @@ def main():
     parser.add_argument("--lateral-motion", action="store_true")
     parser.add_argument("--no-scripted-motion", action="store_true",
                         help="Do not send the built-in gimbal yaw and altitude test commands (B7 follow runs).")
+    parser.add_argument("--stop-on-clock", action="store_true",
+                        help="Advance stop-sim-time check from /clock as well as camera frames (for F3 bridge fault).")
     parser.add_argument("--visible-pixels", type=int, default=30)
     parser.add_argument("--label-source", choices=LABEL_SOURCES, default="hsv")
     parser.add_argument("--segmentation-topic", default="/custom_x500/camera/segmentation/labels_map")

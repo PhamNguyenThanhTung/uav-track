@@ -409,3 +409,19 @@ Danh sách test:
 - **Accept bị đứt quãng nhiều:** capture P0 có khoảng 120 đoạn mỗi run, phần lớn ngắn hơn 10 frame. Do đó `HOLD` sẽ xảy ra thường xuyên. Điều này an toàn, nhưng có thể làm M4(a) khó đạt nếu world có nhiều che khuất. M4 chỉ tính thời gian `FOLLOWING`, nên chỉ phần bám bị ảnh hưởng.
 - **Bbox lẫn hai người lúc giao cắt** (kiểu B6c) có thể lệch < 1,0 m mà không bị `jump_reject` loại. Median 5 và slew giới hạn tác động. Phạm vi màu vẫn là giả định vận hành.
 - **Mỗi gate chỉ có 3 run và một world,** chỉ trong SITL.
+
+---
+
+## 12. Bản sửa đổi khoá B7b (2026-11-30, sau P5 fail S3 và review cổng P1–P4)
+
+Lượt P5 đầu tiên (`afe4d32`) fail gate S3 do `person_a` xuất phát cách điểm hold 2,2 m (< 2,5 m), đồng thời review P1–P4 ghi nhận 8 blocker. Theo §9, mở bước **B7b** khoá lại các điểm sau trước khi chạy lại P5 (mọi ngưỡng số của G0, S1–S4, M1–M6, F1–F4 ở §9 giữ nguyên không nới):
+
+1. **Kịch bản `b7_follow_test.sdf` (S3 + D9 + D4 + F4):** `person_a` xuất phát tại ENU `(0, 1.8)` (cách hold reference `3,80 m > 2,5 m`); chia mịn waypoint để vận tốc thực trên spline Catmull-Rom `tension=0.25` luôn `≤ 0,38 m/s` ngoài đoạn chạy nhanh `185–192 s`; kiểm clearance theo đúng luật D4 và xác định cửa sổ an toàn `51,5–160,6 s` (`≥ 3,41 m`) cho RTL F4.
+2. **Ground truth actor thật (Blocker #1):** plugin Gazebo `Snapshots` (`evaluation/t2d_plugin/snapshots.cc`) ghi `world_snapshots.jsonl` (kèm `wall_ns`) ở 20 Hz xuyên suốt run; `score_follow.py` bắt buộc đọc pose thật này và ghép S1/M6 theo `last_meas_source_stamp` (`t_src`).
+3. **Tách `/clock` & watchdog `steady_clock` (Blocker #3):** tách `/clock` sang `config/sim/clock_bridge.yaml` riêng khỏi `ros_gz_bridge.yaml` để F3 chỉ kill sensor/gimbal bridge; bổ sung timer `STEADY_TIME` trong `motion_arbiter` chuyển `FOLLOWING → HOLD` với lý do `clock_stale` nếu `/clock` đóng băng quá `loss_timeout_s`. `F3` chấp nhận `loss_timeout`, `pose_stale`, hoặc `clock_stale`.
+4. **An toàn enable / engage / recovery / cleanup (Blocker #4, #5, #6):**
+   - `enable(True)` giữ setpoint hợp lệ đang lệnh (hoặc kẹp vị trí UAV hiện tại vào geofence nếu UAV đã dời > 0,5 m) thay vì kéo ngược về tâm geofence ở `WAIT_TARGET`.
+   - Kiểm tuổi mẫu cuối của bộ đệm engage (`≤ engage_max_gap_s`) trước khi vào `FOLLOWING`.
+   - `altitude_control` cho phép đồng bộ lại epoch stamp sau khi mất luồng follow quá `max(1,0 s, 2 · follow_timeout_s)` để phục hồi sau clock rewind / re-enable.
+   - Cleanup ở `TRACKING_FOLLOW=on` xác nhận hạ độ cao sát đất / chạm đất hoặc chuyển `AUTO_LAND` tại chỗ trước khi dừng `altitude_control`, từ chối kill controller trước PX4 nếu UAV còn lơ lửng xa home.
+5. **Scorer P5/P6 (Blocker #2, #8):** đếm `unknown` theo `target_actor_color` từng accept; S2(c) kiểm `HOLD (loss_timeout)` đúng đoạn ra khỏi FOV (`185–202 s`); G0 chấm `rtf_median ≥ 0,9`; hoàn thiện `--mode follow` và `--mode fault` (chặn dữ liệu rỗng trả PASS).

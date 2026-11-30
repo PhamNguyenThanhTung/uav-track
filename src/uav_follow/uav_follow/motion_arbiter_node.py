@@ -9,6 +9,7 @@ import rclpy
 from geometry_msgs.msg import PointStamped
 from px4_msgs.msg import VehicleAttitude, VehicleLocalPosition
 from rcl_interfaces.msg import SetParametersResult
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -110,12 +111,18 @@ class MotionArbiterNode(Node):
 
         self._tick_count = 0
         self._last_state = self.core.state
+        self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(1.0 / float(self.get_parameter('tick_hz').value), self._on_tick)
+        watchdog_period = min(0.05, max(0.01, self.cfg.loss_timeout_s / 4.0))
+        self.create_timer(watchdog_period, self._on_watchdog, clock=self._steady_clock)
         self.get_logger().info('motion_arbiter ready, output_mode=%s' % self.output_mode)
 
     # ---------------- helpers ----------------
     def _now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
+
+    def _steady_now(self) -> float:
+        return self._steady_clock.now().nanoseconds * 1e-9
 
     @staticmethod
     def _reject_runtime_params(params):
@@ -162,14 +169,15 @@ class MotionArbiterNode(Node):
         self._log_row('meas', now, meas=meas)
 
     def _on_enable(self, request, response):
-        ok, why = self.core.enable(bool(request.data), self._now())
+        now = self._now()
+        ok, why = self.core.enable(bool(request.data), now)
+        if ok and request.data:
+            self.core.update_clock_watchdog(now, self._steady_now())
         response.success = ok
         response.message = why
         return response
 
-    def _on_tick(self):
-        now = self._now()
-        res = self.core.tick(now)
+    def _publish_result(self, now: float, res) -> None:
         if res.publish_xy is not None:
             msg = PointStamped()
             msg.header.stamp = self.get_clock().now().to_msg()
@@ -183,6 +191,19 @@ class MotionArbiterNode(Node):
         if changed or self._tick_count % 2 == 0:
             self.status_pub.publish(String(data=json.dumps(self.core.status(now), default=str)))
         self._log_row('tick', now, tick=res)
+
+    def _on_tick(self):
+        now = self._now()
+        self.core.update_clock_watchdog(now, self._steady_now())
+        res = self.core.tick(now)
+        self._publish_result(now, res)
+
+    def _on_watchdog(self):
+        now = self._now()
+        res = self.core.update_clock_watchdog(now, self._steady_now())
+        if res is not None:
+            self.get_logger().warn('Clock watchdog triggered HOLD (%s)' % res.reason)
+            self._publish_result(now, res)
 
     def _log_row(self, kind, now, meas=None, tick=None):
         if self._csv is None:

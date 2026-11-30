@@ -12,6 +12,7 @@ LABEL_SOURCE="${TRACKING_LABEL_SOURCE:-hsv}"
 STOP_SIM_TIME="${TRACKING_STOP_SIM_TIME:-236.0}"
 WORLD_FILE="${PROJECT_DIR}/simulation/worlds/${WORLD_NAME}.sdf"
 BRIDGE_CONFIG="${PROJECT_DIR}/config/sim/ros_gz_bridge.yaml"
+CLOCK_BRIDGE_CONFIG="${PROJECT_DIR}/config/sim/clock_bridge.yaml"
 PX4_BIN="${PX4_DIR}/build/px4_sitl_default/bin/px4"
 MODEL_DIR="${PROJECT_DIR}/simulation/models"
 PX4_MODELS="${PX4_DIR}/Tools/simulation/gz/models"
@@ -36,6 +37,19 @@ if [[ "${FOLLOW_MODE}" != off ]]; then
         || { echo "TRACKING_FOLLOW=${FOLLOW_MODE} is mutually exclusive with TRACKING_LATERAL=true" >&2; exit 2; }
     export TRACKING_GIMBAL_TRACKING=true
 fi
+FAULT_INJECT="${TRACKING_FAULT_INJECT:-none}"
+case "${FAULT_INJECT}" in
+    none|off|"") FAULT_INJECT="none" ;;
+    F1|F2|F3|F4) ;;
+    *) echo "Unsupported TRACKING_FAULT_INJECT: ${FAULT_INJECT} (expected none|F1|F2|F3|F4)" >&2; exit 2 ;;
+esac
+if [[ "${FAULT_INJECT}" != "none" && "${FOLLOW_MODE}" != "on" ]]; then
+    echo "TRACKING_FAULT_INJECT=${FAULT_INJECT} requires TRACKING_FOLLOW=on" >&2
+    exit 2
+fi
+FAULT_MIN_DISPLACEMENT_M="${TRACKING_FAULT_MIN_DISPLACEMENT_M:-2.05}"
+FAULT_MIN_SIM_TIME="${TRACKING_FAULT_MIN_SIM_TIME:-0.0}"
+FAULT_RTL_CLEARANCE_M="${TRACKING_FAULT_RTL_CLEARANCE_M:-3.0}"
 [[ -d "${MODEL_DIR}/${MODEL_NAME}" ]] || { echo "Missing model directory: ${MODEL_DIR}/${MODEL_NAME}" >&2; exit 2; }
 
 for required in /opt/ros/jazzy/setup.bash "${ROS2_WS}/install/setup.bash" "${PROJECT_DIR}/install/setup.bash"; do
@@ -58,7 +72,46 @@ while IFS= read -r n; do unset "$n"; done < <(compgen -e | grep '^PX4_PARAM_' ||
 RUN_ID="tracking_3_people_$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${PROJECT_DIR}/evaluation/results/runs/${RUN_ID}"
 mkdir -p "${OUT}"
-if [[ "${TRACKING_T2D:-false}" == true ]]; then export T2D_OUT="${OUT}"; fi
+SNAPSHOTS_PLUGIN=""
+if [[ "${TRACKING_T2D:-false}" == true ]]; then
+    export T2D_OUT="${OUT}"
+    SNAPSHOTS_PLUGIN="${TRACKING_T2D_PLUGIN:-}"
+elif [[ "${FOLLOW_MODE}" != off ]]; then
+    if [[ -n "${TRACKING_SNAPSHOTS_PLUGIN:-}" ]]; then
+        [[ -f "${TRACKING_SNAPSHOTS_PLUGIN}" ]] \
+            || { echo "Missing TRACKING_SNAPSHOTS_PLUGIN: ${TRACKING_SNAPSHOTS_PLUGIN}" >&2; exit 2; }
+        SNAPSHOTS_PLUGIN="${TRACKING_SNAPSHOTS_PLUGIN}"
+    elif [[ -n "${TRACKING_T2D_PLUGIN:-}" && -f "${TRACKING_T2D_PLUGIN}" ]]; then
+        SNAPSHOTS_PLUGIN="${TRACKING_T2D_PLUGIN}"
+    else
+        for candidate in \
+            "${PROJECT_DIR}/build/t2d_plugin/libt2d_snapshots.so" \
+            "${PROJECT_DIR}/evaluation/t2d_plugin/libt2d_snapshots.so" \
+            "/tmp/libt2d_snapshots.so"; do
+            if [[ -f "${candidate}" ]]; then
+                SNAPSHOTS_PLUGIN="${candidate}"
+                break
+            fi
+        done
+        if [[ -z "${SNAPSHOTS_PLUGIN}" && -f "${PROJECT_DIR}/evaluation/t2d_plugin/snapshots.cc" ]]; then
+            mkdir -p "${PROJECT_DIR}/build/t2d_plugin"
+            if g++ -std=c++17 -shared -fPIC -O2 "${PROJECT_DIR}/evaluation/t2d_plugin/snapshots.cc" \
+                -o "${PROJECT_DIR}/build/t2d_plugin/libt2d_snapshots.so" \
+                $(pkg-config --cflags --libs gz-sim8 gz-plugin2 2>/dev/null); then
+                SNAPSHOTS_PLUGIN="${PROJECT_DIR}/build/t2d_plugin/libt2d_snapshots.so"
+            fi
+        fi
+    fi
+    if [[ -n "${SNAPSHOTS_PLUGIN}" ]]; then
+        export SNAPSHOTS_OUT="${OUT}"
+        default_max_s="$(awk -v s="${STOP_SIM_TIME}" 'BEGIN { printf "%.1f", s + 60.0 }')"
+        export T2D_CONTINUOUS_MAX_S="${T2D_CONTINUOUS_MAX_S:-${default_max_s}}"
+        echo "Snapshots plugin enabled: ${SNAPSHOTS_PLUGIN} (max_s=${T2D_CONTINUOUS_MAX_S})"
+    else
+        echo "ERROR: snapshots plugin .so not found and could not be built; world_snapshots.jsonl is required for TRACKING_FOLLOW=${FOLLOW_MODE}." >&2
+        exit 2
+    fi
+fi
 PERCEPTION_SOURCE_DIR="${TRACKING_PERCEPTION_SOURCE_DIR:-${PROJECT_DIR}/src/uav_perception}"
 cp "${PERCEPTION_SOURCE_DIR}/uav_perception/target_identity.py" "${OUT}/target_identity_snapshot.py"
 PIDS=()
@@ -112,7 +165,14 @@ cleanup() {
     local land_message_file="${OUT}/cleanup_land_detected.yaml"
     local status_message_file="${OUT}/cleanup_vehicle_status.yaml"
     local position_message_file="${OUT}/cleanup_local_position.yaml"
+    local follow_land_confirmed=false
+    local follow_land_cmd_sent=false
+    local refuse_kill_controller=false
+    local control_alive=false
     trap - EXIT INT TERM
+    if [[ -n "${CONTROL_PID}" ]] && kill -0 "${CONTROL_PID}" 2>/dev/null; then
+        control_alive=true
+    fi
     # A startup failure may leave physics paused; resume before requesting land.
     if [[ -f "${OUT}/startup_pause.log" ]] \
         && ! grep -q 'data: true' "${OUT}/startup_resume.log" 2>/dev/null; then
@@ -124,84 +184,179 @@ cleanup() {
         local px4_pid
         px4_pid="$(cat "${OUT}/px4.pid" 2>/dev/null || true)"
         if [[ -n "${px4_pid}" ]] && kill -0 "${px4_pid}" 2>/dev/null; then
-            if [[ "${FOLLOW_MODE}" == on && -n "${CONTROL_PID}" ]]; then
+            if [[ "${FOLLOW_MODE}" == on && "${control_alive}" == true ]]; then
                 # Land in place first: stopping altitude_control while displaced would
                 # trigger Offboard-loss RTL through the scene (design.md section 8).
                 echo "Follow mode: disabling arbiter, then landing in place before stopping the controller..."
-                timeout 5 ros2 service call /motion_arbiter/enable std_srvs/srv/SetBool '{data: false}' \
-                    >"${OUT}/arbiter_disable.log" 2>&1 || true
+                local arbiter_pid=""
+                if [[ -f "${OUT}/motion_arbiter.pid" ]]; then
+                    arbiter_pid="$(cat "${OUT}/motion_arbiter.pid" 2>/dev/null || true)"
+                fi
+                if [[ -n "${arbiter_pid}" ]] && kill -0 "${arbiter_pid}" 2>/dev/null; then
+                    if ! timeout 5 ros2 service call /motion_arbiter/enable std_srvs/srv/SetBool '{data: false}' \
+                        >"${OUT}/arbiter_disable.log" 2>&1 \
+                        || ! grep -q 'success=True' "${OUT}/arbiter_disable.log"; then
+                        echo "ERROR: motion_arbiter disable failed during follow cleanup; see ${OUT}/arbiter_disable.log" >&2
+                        [[ "${status}" -ne 0 ]] || status=1
+                    fi
+                else
+                    echo "Follow mode cleanup: motion_arbiter is not running (skipping disable)."
+                fi
                 sleep 2
-                timeout 8 ros2 param set "/altitude_control" target_altitude_m 0.0 \
-                    >"${OUT}/follow_landing_request.log" 2>&1 || true
+                local follow_param_ok=false
+                local follow_land_request_epoch_us
+                follow_land_request_epoch_us="$(epoch_microseconds)"
+                if timeout 8 ros2 param set "/altitude_control" target_altitude_m 0.0 \
+                    >"${OUT}/follow_landing_request.log" 2>&1 \
+                    && grep -q 'Set parameter successful' "${OUT}/follow_landing_request.log"; then
+                    follow_param_ok=true
+                else
+                    echo "ERROR: Failed to set target_altitude_m=0.0 on altitude_control during follow cleanup; see ${OUT}/follow_landing_request.log" >&2
+                    [[ "${status}" -ne 0 ]] || status=1
+                fi
+                local follow_land_file="${OUT}/cleanup_follow_land_detected.yaml"
+                local follow_pos_file="${OUT}/cleanup_follow_local_position.yaml"
+                local last_x="" last_y="" follow_landed="unknown" follow_z="unknown"
+                local follow_checked_at_us="unknown" follow_land_ts="unknown" follow_pos_ts="unknown"
+                local near_ground_streak=0
+                local max_wait_iters=25
+                [[ "${follow_param_ok}" == true ]] || max_wait_iters=1
+                for _ in $(seq 1 "${max_wait_iters}"); do
+                    timeout 4 ros2 topic echo --once --qos-durability volatile \
+                        /fmu/out/vehicle_land_detected >"${follow_land_file}" 2>/dev/null &
+                    land_echo_pid=$!
+                    local_position_sample >"${follow_pos_file}" 2>/dev/null &
+                    position_echo_pid=$!
+                    wait "${land_echo_pid}" 2>/dev/null || true
+                    wait "${position_echo_pid}" 2>/dev/null || true
+                    telemetry="$(cat "${follow_land_file}" 2>/dev/null || true)"
+                    position_msg="$(cat "${follow_pos_file}" 2>/dev/null || true)"
+                    follow_landed="$(awk '/^[[:space:]]*landed:/{print $2; exit}' <<<"${telemetry}")"
+                    follow_land_ts="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${telemetry}")"
+                    follow_pos_ts="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${position_msg}")"
+                    last_x="$(awk '/^[[:space:]]*x:/{print $2; exit}' <<<"${position_msg}")"
+                    last_y="$(awk '/^[[:space:]]*y:/{print $2; exit}' <<<"${position_msg}")"
+                    follow_z="$(awk '/^[[:space:]]*z:/{print $2; exit}' <<<"${position_msg}")"
+                    follow_checked_at_us="$(epoch_microseconds)"
+                    if [[ "${follow_param_ok}" == true \
+                        && "${follow_z}" =~ ^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$ ]] \
+                        && awk -v z="${follow_z}" 'BEGIN{if ((z<0?-z:z)<0.35) exit 0; exit 1}' \
+                        && source_timestamp_is_fresh_after_land "${follow_pos_ts}" "${follow_land_request_epoch_us}" "${follow_checked_at_us}"; then
+                        if [[ "${follow_landed}" == "true" ]] \
+                            && source_timestamp_is_fresh_after_land "${follow_land_ts}" "${follow_land_request_epoch_us}" "${follow_checked_at_us}"; then
+                            follow_land_confirmed=true
+                            echo "Follow-mode in-place touchdown confirmed (landed=true, NED z=${follow_z} m)."
+                            break
+                        fi
+                        near_ground_streak=$((near_ground_streak + 1))
+                        if [[ ${near_ground_streak} -ge 2 ]]; then
+                            echo "Follow-mode near-ground hold confirmed (NED z=${follow_z} m); commanding PX4 Land before stopping controller..."
+                            timeout 8 "${PX4_DIR}/build/px4_sitl_default/bin/px4-commander" land >"${OUT}/land_command.log" 2>&1
+                            land_command_status=$?
+                            land_request_epoch_us="$(epoch_microseconds)"
+                            follow_land_cmd_sent=true
+                            if [[ "${land_command_status}" -eq 0 ]]; then
+                                follow_land_confirmed=true
+                                break
+                            fi
+                        fi
+                    else
+                        near_ground_streak=0
+                    fi
+                    [[ "${follow_param_ok}" == true ]] && sleep 2
+                done
+                if [[ "${follow_land_confirmed}" != true ]]; then
+                    local displaced_from_home=true
+                    if [[ "${last_x}" =~ ^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$ \
+                        && "${last_y}" =~ ^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$ ]]; then
+                        if awk -v x="${last_x}" -v y="${last_y}" 'BEGIN{if (sqrt(x*x + y*y) < 0.5) exit 0; exit 1}'; then
+                            displaced_from_home=false
+                        fi
+                    fi
+                    if [[ "${displaced_from_home}" == true ]]; then
+                        refuse_kill_controller=true
+                        land_command_status=aborted_unlanded_displaced
+                        is_landed="${follow_landed}"
+                        z="${follow_z}"
+                        echo "ERROR: Follow-mode cleanup failed: UAV did not confirm touchdown (landed=${follow_landed:-unknown}, z=${follow_z:-unknown}) while displaced from home (x=${last_x:-unknown}, y=${last_y:-unknown}); refusing to kill altitude_control to prevent Offboard-loss RTL." >&2
+                    else
+                        echo "WARNING: Follow-mode touchdown not confirmed near home (landed=${follow_landed:-unknown}, z=${follow_z:-unknown}); continuing with PX4 Land." >&2
+                    fi
+                    [[ "${status}" -ne 0 ]] || status=1
+                fi
+            fi
+            if [[ "${refuse_kill_controller}" != true ]]; then
+                if [[ "${control_alive}" == true ]]; then
+                    echo "Stopping this run's altitude setpoint publisher before PX4 Land..."
+                    kill -INT -- "-${CONTROL_PID}" 2>/dev/null || true
+                    sleep 1
+                    if kill -0 -- "-${CONTROL_PID}" 2>/dev/null; then
+                        kill -TERM -- "-${CONTROL_PID}" 2>/dev/null || true
+                        sleep 0.5
+                    fi
+                    if kill -0 -- "-${CONTROL_PID}" 2>/dev/null; then
+                        kill -KILL -- "-${CONTROL_PID}" 2>/dev/null || true
+                    fi
+                    CONTROL_PID=""
+                fi
+                if [[ "${FAULT_INJECT}" == "F4" && "${control_alive}" == false && -f "${OUT}/fault_injection.json" ]]; then
+                    echo "Fault F4 killed altitude_control; verifying RTL touchdown and motor disarm..."
+                    land_command_status=rtl_auto_land
+                    land_request_epoch_us="$(epoch_microseconds)"
+                elif [[ "${follow_land_cmd_sent}" != true ]]; then
+                    echo "Commanding PX4 Land..."
+                    timeout 8 "${PX4_DIR}/build/px4_sitl_default/bin/px4-commander" land >"${OUT}/land_command.log" 2>&1
+                    land_command_status=$?
+                    echo "PX4 Land command exit status: ${land_command_status}."
+                    land_request_epoch_us="$(epoch_microseconds)"
+                fi
+                echo "Waiting for telemetry to confirm landed state and motor disarm..."
                 for _ in $(seq 1 25); do
-                    z="$(local_z || true)"
-                    if [[ -n "${z}" ]] && awk -v z="${z}" 'BEGIN{if ((z<0?-z:z)<0.3) exit 0; exit 1}'; then break; fi
+                    timeout 4 ros2 topic echo --once --qos-durability volatile \
+                        /fmu/out/vehicle_land_detected >"${land_message_file}" 2>/dev/null &
+                    land_echo_pid=$!
+                    timeout 4 ros2 topic echo --once --qos-durability volatile \
+                        /fmu/out/vehicle_status_v1 >"${status_message_file}" 2>/dev/null &
+                    status_echo_pid=$!
+                    local_position_sample >"${position_message_file}" 2>/dev/null &
+                    position_echo_pid=$!
+                    wait "${land_echo_pid}" 2>/dev/null || true
+                    wait "${status_echo_pid}" 2>/dev/null || true
+                    wait "${position_echo_pid}" 2>/dev/null || true
+                    telemetry="$(cat "${land_message_file}" 2>/dev/null || true)"
+                    status_msg="$(cat "${status_message_file}" 2>/dev/null || true)"
+                    position_msg="$(cat "${position_message_file}" 2>/dev/null || true)"
+                    is_landed="$(awk '/^[[:space:]]*landed:/{print $2; exit}' <<<"${telemetry}")"
+                    arm_state="$(awk '/^[[:space:]]*arming_state:/{print $2; exit}' <<<"${status_msg}")"
+                    land_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${telemetry}")"
+                    status_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${status_msg}")"
+                    position_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${position_msg}")"
+                    z="$(awk '/^[[:space:]]*z:/{print $2; exit}' <<<"${position_msg}")"
+                    telemetry_checked_at_us="$(epoch_microseconds)"
+                    if [[ ( "${land_command_status}" == "0" || "${land_command_status}" == "rtl_auto_land" ) \
+                        && "${is_landed}" == "true" && "${arm_state}" == "1" \
+                        && "${z}" =~ ^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$ ]] \
+                        && awk -v z="${z}" 'BEGIN{if ((z<0?-z:z)<0.25) exit 0; exit 1}' \
+                        && source_timestamp_is_fresh_after_land "${land_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}" \
+                        && source_timestamp_is_fresh_after_land "${status_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}" \
+                        && source_timestamp_is_fresh_after_land "${position_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}"; then
+                        LANDED=true
+                        echo "Landing and motor disarm confirmed by telemetry (landed=true, arming_state=1, NED z=${z} m)."
+                        break
+                    fi
                     sleep 2
                 done
-            fi
-            if [[ -n "${CONTROL_PID}" ]]; then
-                echo "Stopping this run's altitude setpoint publisher before PX4 Land..."
-                kill -INT -- "-${CONTROL_PID}" 2>/dev/null || true
-                sleep 1
-                if kill -0 -- "-${CONTROL_PID}" 2>/dev/null; then
-                    kill -TERM -- "-${CONTROL_PID}" 2>/dev/null || true
-                    sleep 0.5
+                if [[ "${LANDED}" != true ]]; then
+                    echo "WARNING: Land command and touchdown/disarm telemetry were not all confirmed (command_exit=${land_command_status}, landed=${is_landed:-unknown}, arm=${arm_state:-unknown}, last z=${z:-unknown})." >&2
+                    [[ "${status}" -ne 0 ]] || status=1
                 fi
-                if kill -0 -- "-${CONTROL_PID}" 2>/dev/null; then
-                    kill -KILL -- "-${CONTROL_PID}" 2>/dev/null || true
-                fi
-                CONTROL_PID=""
-            fi
-            echo "Commanding PX4 Land..."
-            timeout 8 "${PX4_DIR}/build/px4_sitl_default/bin/px4-commander" land >"${OUT}/land_command.log" 2>&1
-            land_command_status=$?
-            echo "PX4 Land command exit status: ${land_command_status}."
-            land_request_epoch_us="$(epoch_microseconds)"
-            echo "Waiting for telemetry to confirm landed state and motor disarm..."
-            for _ in $(seq 1 25); do
-                timeout 4 ros2 topic echo --once --qos-durability volatile \
-                    /fmu/out/vehicle_land_detected >"${land_message_file}" 2>/dev/null &
-                land_echo_pid=$!
-                timeout 4 ros2 topic echo --once --qos-durability volatile \
-                    /fmu/out/vehicle_status_v1 >"${status_message_file}" 2>/dev/null &
-                status_echo_pid=$!
-                local_position_sample >"${position_message_file}" 2>/dev/null &
-                position_echo_pid=$!
-                wait "${land_echo_pid}" 2>/dev/null || true
-                wait "${status_echo_pid}" 2>/dev/null || true
-                wait "${position_echo_pid}" 2>/dev/null || true
-                telemetry="$(cat "${land_message_file}" 2>/dev/null || true)"
-                status_msg="$(cat "${status_message_file}" 2>/dev/null || true)"
-                position_msg="$(cat "${position_message_file}" 2>/dev/null || true)"
-                is_landed="$(awk '/^[[:space:]]*landed:/{print $2; exit}' <<<"${telemetry}")"
-                arm_state="$(awk '/^[[:space:]]*arming_state:/{print $2; exit}' <<<"${status_msg}")"
-                land_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${telemetry}")"
-                status_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${status_msg}")"
-                position_timestamp="$(awk '/^[[:space:]]*timestamp:/{print $2; exit}' <<<"${position_msg}")"
-                z="$(awk '/^[[:space:]]*z:/{print $2; exit}' <<<"${position_msg}")"
-                telemetry_checked_at_us="$(epoch_microseconds)"
-                if [[ "${land_command_status}" -eq 0 && "${is_landed}" == "true" && "${arm_state}" == "1" \
-                    && "${z}" =~ ^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$ ]] \
-                    && awk -v z="${z}" 'BEGIN{if ((z<0?-z:z)<0.25) exit 0; exit 1}' \
-                    && source_timestamp_is_fresh_after_land "${land_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}" \
-                    && source_timestamp_is_fresh_after_land "${status_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}" \
-                    && source_timestamp_is_fresh_after_land "${position_timestamp}" "${land_request_epoch_us}" "${telemetry_checked_at_us}"; then
-                    LANDED=true
-                    echo "Landing and motor disarm confirmed by telemetry (landed=true, arming_state=1, NED z=${z} m)."
-                    break
-                fi
-                sleep 2
-            done
-            if [[ "${LANDED}" != true ]]; then
-                echo "WARNING: Land command and touchdown/disarm telemetry were not all confirmed (command_exit=${land_command_status}, landed=${is_landed:-unknown}, arm=${arm_state:-unknown}, last z=${z:-unknown})." >&2
-                [[ "${status}" -ne 0 ]] || status=1
             fi
         else
             echo "WARNING: this run's PX4 process is no longer alive; landing cannot be confirmed." >&2
             land_command_status=px4_not_running
             [[ "${status}" -ne 0 ]] || status=1
         fi
-    elif [[ -n "${CONTROL_PID}" ]] && kill -0 "${CONTROL_PID}" 2>/dev/null; then
+    elif [[ "${control_alive}" == true ]]; then
         echo "Requesting best-effort descent to 0 m; PX4 landing telemetry is unavailable."
         timeout 8 ros2 param set "/${CONTROL_NODE}" target_altitude_m 0.0 >"${OUT}/landing_request.log" 2>&1 || true
         for _ in $(seq 1 18); do
@@ -224,6 +379,15 @@ cleanup() {
             sleep 1
         fi
     fi
+    if [[ "${refuse_kill_controller}" == true && -f "${OUT}/px4.pid" ]]; then
+        local stop_px4_pid
+        stop_px4_pid="$(cat "${OUT}/px4.pid" 2>/dev/null || true)"
+        if [[ -n "${stop_px4_pid}" ]] && kill -0 "${stop_px4_pid}" 2>/dev/null; then
+            kill -TERM -- "-${stop_px4_pid}" 2>/dev/null || true
+            sleep 1
+            kill -0 "${stop_px4_pid}" 2>/dev/null && kill -KILL -- "-${stop_px4_pid}" 2>/dev/null || true
+        fi
+    fi
     local pid
     for pid in "${PIDS[@]}"; do
         [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null && kill -TERM -- "-${pid}" 2>/dev/null || true
@@ -234,9 +398,9 @@ cleanup() {
     done
     wait 2>/dev/null || true
     if [[ "${status}" -eq 0 && "${LANDED}" != true ]]; then status=1; fi
-    printf 'landed=%s\nland_command_exit=%s\nland_request_epoch_us=%s\ntelemetry_checked_at_us=%s\ntelemetry_landed=%s\narming_state=%s\nlocal_z_m=%s\nland_timestamp_us=%s\nstatus_timestamp_us=%s\nposition_timestamp_us=%s\nobserver_exit=%s\nexit_status=%s\n' \
+    printf 'landed=%s\nland_command_exit=%s\nland_request_epoch_us=%s\ntelemetry_checked_at_us=%s\ntelemetry_landed=%s\narming_state=%s\nlocal_z_m=%s\nland_timestamp_us=%s\nstatus_timestamp_us=%s\nposition_timestamp_us=%s\nobserver_exit=%s\nfollow_landed=%s\nrefuse_kill_controller=%s\nexit_status=%s\n' \
         "${LANDED}" "${land_command_status}" "${land_request_epoch_us}" "${telemetry_checked_at_us}" "${is_landed}" "${arm_state}" "${z}" \
-        "${land_timestamp}" "${status_timestamp}" "${position_timestamp}" "${OBSERVER_STATUS}" "${status}" \
+        "${land_timestamp}" "${status_timestamp}" "${position_timestamp}" "${OBSERVER_STATUS}" "${follow_land_confirmed}" "${refuse_kill_controller}" "${status}" \
         >"${OUT}/cleanup_status.txt"
     echo "Stopped this test's Gazebo/PX4/ROS processes. Artifacts: ${OUT}"
     exit "${status}"
@@ -254,9 +418,12 @@ cat >"${OUT}/run_manifest.json" <<EOF
   "world": "${WORLD_FILE}", "tracking_model": "${MODEL_NAME}", "label_source": "${LABEL_SOURCE}",
   "actor_label_map": ${actor_label_map_json},
   "bridge_config": "${OUT}/ros_gz_bridge.yaml",
+  "clock_bridge_config": "${OUT}/clock_bridge.yaml",
   "command": "./simulation/run_tracking_3_people_test.sh",
   "px4_failsafes": "stock: private runtime without 4001_gz_x500.post, PX4_PARAM_* stripped, GCS heartbeat; see px4_failsafe_params.txt",
   "tracking_follow": "${FOLLOW_MODE}",
+  "fault_inject": "${FAULT_INJECT}",
+  "snapshots_plugin": "${SNAPSHOTS_PLUGIN}",
   "stop_sim_time_s": ${STOP_SIM_TIME},
   "uav_spawn_enu_m": [0, -2, 0.24], "target_altitude_m": 3.0,
   "fixed_gimbal_yaw_pitch_rad": [-1.5708, 0.82],
@@ -265,7 +432,8 @@ cat >"${OUT}/run_manifest.json" <<EOF
 EOF
 echo "Artifact directory: ${OUT}"
 sed "s|/world/gimbal_test/clock|/world/${WORLD_NAME}/clock|" \
-    "${BRIDGE_CONFIG}" >"${OUT}/ros_gz_bridge.yaml"
+    "${CLOCK_BRIDGE_CONFIG}" >"${OUT}/clock_bridge.yaml"
+cp "${BRIDGE_CONFIG}" "${OUT}/ros_gz_bridge.yaml"
 if [[ "${LABEL_SOURCE}" != "hsv" ]]; then
     cat >>"${OUT}/ros_gz_bridge.yaml" <<'EOF'
 
@@ -329,11 +497,15 @@ start agent MicroXRCEAgent udp4 -p 8888
 sleep 1
 if [[ "${TRACKING_T2D:-false}" == true ]]; then
     start startup_monitor python3 "${PROJECT_DIR}/evaluation/t2d_startup_monitor.py"
-    python3 - "${WORLD_FILE}" "${OUT}/instrumented_world.sdf" "${TRACKING_T2D_PLUGIN}" <<'PYXML'
+fi
+if [[ -n "${SNAPSHOTS_PLUGIN}" ]] && [[ "${TRACKING_T2D:-false}" == true || "${FOLLOW_MODE}" != off ]]; then
+    python3 - "${WORLD_FILE}" "${OUT}/instrumented_world.sdf" "${SNAPSHOTS_PLUGIN}" <<'PYXML'
 import sys
 import xml.etree.ElementTree as ET
 tree=ET.parse(sys.argv[1])
-ET.SubElement(tree.getroot().find("world"),"plugin",filename=sys.argv[3],name="Snapshots")
+world_el=tree.getroot().find("world")
+if not any(p.get("name") == "Snapshots" for p in world_el.findall("plugin")):
+    ET.SubElement(world_el,"plugin",filename=sys.argv[3],name="Snapshots")
 tree.write(sys.argv[2],encoding="unicode")
 PYXML
     WORLD_FILE="${OUT}/instrumented_world.sdf"
@@ -353,6 +525,8 @@ POSE_TOPIC="/world/${WORLD_NAME}/pose/info"
 if gz topic -l 2>/dev/null | grep -q "^${POSE_TOPIC}$"; then
     start actor_pose_trace gz topic -e -t "${POSE_TOPIC}"
 fi
+start clock_bridge ros2 run ros_gz_bridge parameter_bridge \
+    --ros-args -r __node:=clock_bridge -p "config_file:=${OUT}/clock_bridge.yaml"
 start bridge env FASTRTPS_DEFAULT_PROFILES_FILE="${FASTDDS_DEFAULT_PROFILES_FILE:-${FASTRTPS_DEFAULT_PROFILES_FILE:-${PROJECT_DIR}/src/uav_perception/config/fastdds_images.xml}}" \
     ros2 run ros_gz_bridge parameter_bridge --ros-args -p "config_file:=${BRIDGE_CONFIG}"
 ready=false
@@ -512,6 +686,9 @@ observer_args=(--output-dir "${OUT}" --world "${WORLD_NAME}" --stop-sim-time "${
 if [[ "${FOLLOW_MODE}" != off || "${TRACKING_SCRIPTED_MOTION:-true}" == false ]]; then
     observer_args+=(--no-scripted-motion)
 fi
+if [[ "${FOLLOW_MODE}" != off ]]; then
+    observer_args+=(--stop-on-clock)
+fi
 start observer "${OBSERVER}" "${TRACKING_OBSERVER_SCRIPT:-${PROJECT_DIR}/evaluation/observe_botsort_sim.py}" "${observer_args[@]}"
 OBSERVER_PID="$(cat "${OUT}/observer.pid")"
 start perception bash -c "source '${PROJECT_DIR}/../software/venvs/yolo26/bin/activate' && exec '${OBSERVER}' -m ${TRACKING_PERCEPTION_MODULE:-uav_perception.yolo_detector} --ros-args -p use_sim_time:=true -p camera_provisional_mode:=${TRACKING_CAMERA_PROVISIONAL:-off} -p enable_guard_debug:=${TRACKING_GUARD_DEBUG:-false} -p enable_performance_debug:=${TRACKING_PERFORMANCE_DEBUG:-false} -p enable_cuda_graph:=${TRACKING_CUDA_GRAPH:-true} -p enable_gimbal_tracking:=${TRACKING_GIMBAL_TRACKING:-false} -p initial_yaw:=-1.5708 -p initial_pitch:=0.82"
@@ -529,6 +706,26 @@ for _ in $(seq 1 45); do
     sleep 1
 done
 [[ "${ready}" == true ]] || { echo "Production perception topics were not created." >&2; exit 8; }
+if [[ "${FOLLOW_MODE}" == on ]]; then
+    monitor_args=(
+        --output-dir "${OUT}"
+        --fault-inject "${FAULT_INJECT}"
+        --hold-x 0.0
+        --hold-y 0.0
+        --min-displacement "${FAULT_MIN_DISPLACEMENT_M}"
+        --min-sim-time "${FAULT_MIN_SIM_TIME}"
+    )
+    if [[ -n "${SNAPSHOTS_PLUGIN}" ]]; then
+        monitor_args+=(--snapshots-jsonl "${OUT}/world_snapshots.jsonl")
+    fi
+    case "${FAULT_INJECT}" in
+        F1) monitor_args+=(--target-pid-file "${OUT}/perception.pid") ;;
+        F2) monitor_args+=(--target-pid-file "${OUT}/motion_arbiter.pid") ;;
+        F3) monitor_args+=(--target-pid-file "${OUT}/bridge.pid") ;;
+        F4) monitor_args+=(--target-pid-file "${OUT}/altitude_control.pid" --rtl-clearance "${FAULT_RTL_CLEARANCE_M}") ;;
+    esac
+    start follow_monitor python3 "${PROJECT_DIR}/evaluation/follow_monitor.py" "${monitor_args[@]}"
+fi
 gz service -s "/world/${WORLD_NAME}/control" --reqtype gz.msgs.WorldControl \
     --reptype gz.msgs.Boolean --timeout 5000 --req 'pause: false' \
     >"${OUT}/startup_resume.log" 2>&1
@@ -543,6 +740,20 @@ wait "${OBSERVER_PID}" || OBSERVER_STATUS=$?
 if [[ ${OBSERVER_STATUS} -ne 0 ]]; then
     echo "Production observer exited ${OBSERVER_STATUS}; see ${OUT}/observer.log" >&2
     exit 9
+fi
+if [[ "${FAULT_INJECT}" != "none" ]]; then
+    if ! python3 -c '
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+if not p.is_file():
+    sys.exit(1)
+data = json.loads(p.read_text(encoding="utf-8"))
+sys.exit(0 if data.get("fault") == sys.argv[2] and data.get("killed") is True and isinstance(data.get("inject_sim_time"), (int, float)) else 1)
+' "${OUT}/fault_injection.json" "${FAULT_INJECT}"; then
+        echo "Fault injection ${FAULT_INJECT} did not trigger cleanly; see ${OUT}/follow_monitor.log" >&2
+        exit 9
+    fi
 fi
 if ! python3 -c '
 import json, os, sys

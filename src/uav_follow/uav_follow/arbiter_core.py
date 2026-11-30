@@ -126,6 +126,9 @@ class MotionArbiter:
         self.last_tick_now: Optional[float] = None
         self.setpoint: Tuple[float, float] = (config.geofence_center_x_m,
                                               config.geofence_center_y_m)
+        self._has_enabled = False
+        self._last_clock_sim: Optional[float] = None
+        self._last_clock_steady: Optional[float] = None
         self._engage: List[Tuple[float, Tuple[float, float], float]] = []
         self._window: Deque[Tuple[float, float]] = deque()
         self.est_filtered: Optional[Tuple[float, float]] = None
@@ -169,11 +172,21 @@ class MotionArbiter:
                 now - self._last_pose_rx <= self.cfg.pose_timeout_s and
                 now - self._last_att_rx <= self.cfg.pose_timeout_s)
 
+    def _clamp_to_geofence(self, x: float, y: float) -> Tuple[Tuple[float, float], bool]:
+        cx, cy = self.cfg.geofence_center_x_m, self.cfg.geofence_center_y_m
+        r = math.hypot(x - cx, y - cy)
+        if r > self.cfg.geofence_m and r > 0.0:
+            s = self.cfg.geofence_m / r
+            return (cx + (x - cx) * s, cy + (y - cy) * s), True
+        return (x, y), False
+
     # ---------------- enable ----------------
     def enable(self, flag: bool, now: float) -> Tuple[bool, str]:
         if not flag:
             self._set(DISABLED, 'disabled')
             self._reset_filters()
+            self._last_clock_sim = None
+            self._last_clock_steady = None
             return True, 'disabled'
         if self.state == HOLD_LATCHED:
             return False, 'latched: disable first'
@@ -194,9 +207,26 @@ class MotionArbiter:
         if abs(alt - cfg.target_altitude_m) > cfg.enable_altitude_tol_m:
             return False, 'altitude %.2f m outside %.2f +- %.2f' % (
                 alt, cfg.target_altitude_m, cfg.enable_altitude_tol_m)
-        self.setpoint = (cfg.geofence_center_x_m, cfg.geofence_center_y_m)
+        cx, cy = cfg.geofence_center_x_m, cfg.geofence_center_y_m
+        px, py = self._pose_hist[-1][1], self._pose_hist[-1][2]
+        if not self._has_enabled:
+            if math.hypot(px - cx, py - cy) <= 0.5:
+                self.setpoint = (cx, cy)
+            else:
+                self.setpoint, _ = self._clamp_to_geofence(px, py)
+            self._has_enabled = True
+        elif not (math.isfinite(self.setpoint[0]) and math.isfinite(self.setpoint[1])):
+            self.setpoint, _ = self._clamp_to_geofence(px, py)
+        elif (math.hypot(self.setpoint[0] - cx, self.setpoint[1] - cy) <= 1e-9
+              and math.hypot(px - cx, py - cy) > 0.5):
+            # Previous enable never left center while UAV moved away: track current UAV position.
+            self.setpoint, _ = self._clamp_to_geofence(px, py)
+        else:
+            self.setpoint, _ = self._clamp_to_geofence(self.setpoint[0], self.setpoint[1])
         self.last_src_stamp = None
         self.last_tick_now = now
+        self._last_clock_sim = now
+        self._last_clock_steady = None
         self._reset_filters()
         self._set(WAIT_TARGET, 'wait_target')
         return True, 'enabled'
@@ -331,6 +361,8 @@ class MotionArbiter:
             elif self.consecutive_rejects >= cfg.jump_reject_persist:
                 self._enter_hold('jump_reject_persist')
         elif self.state in (WAIT_TARGET, HOLD):
+            if self._engage and now - self._engage[-1][0] > cfg.engage_max_gap_s:
+                self._engage = []
             if len(self._engage) >= cfg.engage_frames and self._pose_fresh(now):
                 self._start_following(now)
 
@@ -338,6 +370,38 @@ class MotionArbiter:
             dt = 0.0 if prev is None else max(0.0, min(now - prev, cfg.max_tick_dt_s))
             return self._control(dt)
         return TickResult(self.state, self.reason, self.setpoint)
+
+    def update_clock_watchdog(self, sim_now: float, steady_now: float) -> Optional[TickResult]:
+        """Monitor /clock progress against steady time; HOLD ('clock_stale') if frozen."""
+        if self.state == DISABLED:
+            self._last_clock_sim = None
+            self._last_clock_steady = None
+            return None
+        if not (math.isfinite(sim_now) and math.isfinite(steady_now)):
+            return None
+        if self._last_clock_sim is None or self._last_clock_steady is None:
+            self._last_clock_sim = sim_now
+            self._last_clock_steady = steady_now
+            return None
+        if sim_now < self._last_clock_sim - 1e-9:
+            self._last_clock_sim = sim_now
+            self._last_clock_steady = steady_now
+            if self.state in (WAIT_TARGET, FOLLOWING, HOLD):
+                self._set(HOLD_LATCHED, 'clock_rewind')
+                return TickResult(self.state, self.reason, self.setpoint)
+            return None
+        if sim_now > self._last_clock_sim + 1e-12:
+            self._last_clock_sim = sim_now
+            self._last_clock_steady = steady_now
+            return None
+        if self.state == FOLLOWING:
+            if steady_now - self._last_clock_steady > self.cfg.loss_timeout_s:
+                self._enter_hold('clock_stale')
+                return TickResult(self.state, self.reason, self.setpoint)
+        elif self.state in (WAIT_TARGET, HOLD):
+            if self._engage and steady_now - self._last_clock_steady > self.cfg.engage_max_gap_s:
+                self._engage = []
+        return None
 
     def _enter_hold(self, reason: str) -> None:
         self._set(HOLD, reason)
@@ -369,12 +433,7 @@ class MotionArbiter:
         desired = (tx - cfg.standoff_m * math.cos(beta_c), ty - cfg.standoff_m * math.sin(beta_c))
 
         cx, cy = cfg.geofence_center_x_m, cfg.geofence_center_y_m
-        clamped = False
-        r = math.hypot(desired[0] - cx, desired[1] - cy)
-        if r > cfg.geofence_m:
-            s = cfg.geofence_m / r
-            desired = (cx + (desired[0] - cx) * s, cy + (desired[1] - cy) * s)
-            clamped = True
+        desired, clamped = self._clamp_to_geofence(desired[0], desired[1])
 
         old = self.setpoint
         blocked = False

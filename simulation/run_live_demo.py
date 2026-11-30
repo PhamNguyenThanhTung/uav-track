@@ -31,6 +31,7 @@ PX4_COMMANDER = PX4_BUILD / "bin/px4-commander"
 PX4_PARAM = PX4_BUILD / "bin/px4-param"
 WORLD_FILE = REPO_DIR / "simulation/worlds/gimbal_test.sdf"
 BRIDGE_CONFIG = REPO_DIR / "config/sim/ros_gz_bridge.yaml"
+CLOCK_BRIDGE_CONFIG = REPO_DIR / "config/sim/clock_bridge.yaml"
 
 
 def create_run_dir():
@@ -218,7 +219,7 @@ def main():
     if not math.isfinite(args.hover_time) or args.hover_time <= 0:
         parser.error("--hover-time must be a finite positive number")
 
-    for required in (PX4_BIN, PX4_COMMANDER, PX4_PARAM, WORLD_FILE, BRIDGE_CONFIG):
+    for required in (PX4_BIN, PX4_COMMANDER, PX4_PARAM, WORLD_FILE, BRIDGE_CONFIG, CLOCK_BRIDGE_CONFIG):
         if not required.exists():
             parser.error(f"Required simulation file is missing: {required}")
 
@@ -360,13 +361,17 @@ def main():
         if args.headless:
             gz_cmd.extend(["-s", "--headless-rendering"])
         launch("gazebo", gz_cmd)
+        launch("clock_bridge", [
+            "ros2", "run", "ros_gz_bridge", "parameter_bridge",
+            "--ros-args", "-r", "__node:=clock_bridge", "-p", f"config_file:={CLOCK_BRIDGE_CONFIG}",
+        ])
         launch("bridge", [
             "ros2", "run", "ros_gz_bridge", "parameter_bridge",
             "--ros-args", "-p", f"config_file:={BRIDGE_CONFIG}",
         ])
 
         print("      Waiting for the isolated world clock and camera stream...", flush=True)
-        if not wait_until(lambda: node.sim_time > 0.5 and node.raw_frames >= 5, 35, ("agent", "gazebo", "bridge")):
+        if not wait_until(lambda: node.sim_time > 0.5 and node.raw_frames >= 5, 35, ("agent", "gazebo", "clock_bridge", "bridge")):
             raise RuntimeError("Gazebo clock or camera stream did not become ready")
 
         print("[3/5] Starting PX4 from a private runtime with stock failsafes...", flush=True)
@@ -375,7 +380,7 @@ def main():
         if not wait_until(
             lambda: node.telemetry_is_fresh(time.monotonic()) and node.land_seen_at is not None,
             35,
-            ("agent", "gazebo", "bridge", "px4"),
+            ("agent", "gazebo", "clock_bridge", "bridge", "px4"),
         ):
             raise RuntimeError("This run's PX4 instance 0 did not become ready on its isolated ROS domain")
         # Private ROS domain plus fresh PX4 timestamps proves this run owns the
@@ -411,7 +416,7 @@ def main():
                 and node.alt_m >= 1.8
             ),
             50,
-            ("agent", "gazebo", "bridge", "px4", "altitude_control"),
+            ("agent", "gazebo", "clock_bridge", "bridge", "px4", "altitude_control"),
         ):
             raise RuntimeError("PX4 did not reach a fresh, armed 2.0 m hover")
         facts["checks"]["armed_hover"] = True
@@ -426,7 +431,7 @@ def main():
             yolo_cmd.extend(["-p", "enable_performance_debug:=true"])
         launch("yolo_detector", yolo_cmd)
         if not wait_until(lambda: node.detection_messages > 0, 25,
-                          ("agent", "gazebo", "bridge", "px4", "altitude_control", "yolo_detector")):
+                          ("agent", "gazebo", "clock_bridge", "bridge", "px4", "altitude_control", "yolo_detector")):
             raise RuntimeError("YOLO detector did not publish any detection arrays")
 
         if not args.headless:
@@ -438,7 +443,7 @@ def main():
         print(f"Tracking for {args.hover_time:.1f}s; detections counted from nonempty arrays.", flush=True)
         tracking_started = time.monotonic()
         next_log = tracking_started + 3.0
-        required_processes = ("agent", "gazebo", "bridge", "px4", "altitude_control", "yolo_detector")
+        required_processes = ("agent", "gazebo", "clock_bridge", "bridge", "px4", "altitude_control", "yolo_detector")
         if not args.headless:
             required_processes += ("viewer",)
         while time.monotonic() - tracking_started < args.hover_time:
@@ -480,7 +485,7 @@ def main():
         landing_requested_at = time.time()
         print("Waiting for fresh touchdown, disarm, and near-ground telemetry...", flush=True)
         deadline = time.monotonic() + 45.0
-        required_processes = ("agent", "gazebo", "bridge", "px4")
+        required_processes = ("agent", "gazebo", "clock_bridge", "bridge", "px4")
         while time.monotonic() < deadline:
             spin_once(0.1, required_processes)
             if node.landing_confirmed(landing_requested_at, time.time(), land_command_exit_code=land_code):
@@ -552,7 +557,7 @@ def main():
 
         facts["owned_process_exit_codes"] = {}
         # Stop image publishers before rqt so no image callback is active during plugin shutdown.
-        for name in ("yolo_detector", "altitude_control", "px4", "bridge", "gazebo", "agent", "viewer"):
+        for name in ("yolo_detector", "altitude_control", "px4", "bridge", "clock_bridge", "gazebo", "agent", "viewer"):
             proc = processes.get(name)
             if proc is not None:
                 stopped = stop_owned_process(proc)

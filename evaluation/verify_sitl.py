@@ -279,6 +279,10 @@ def main():
                 gz_args.extend(["-s", "--headless-rendering"])
             launch("gazebo", gz_args)
 
+            launch("clock_bridge", [
+                "ros2", "run", "ros_gz_bridge", "parameter_bridge",
+                "--ros-args", "-r", "__node:=clock_bridge", "-p", f"config_file:={repo / 'config/sim/clock_bridge.yaml'}"
+            ])
             launch("bridge", [
                 "ros2", "run", "ros_gz_bridge", "parameter_bridge",
                 "--ros-args", "-p", f"config_file:={repo / 'config/sim/ros_gz_bridge.yaml'}"
@@ -376,7 +380,7 @@ def main():
             facts["max_xy_drift_m"] = round(max_drift, 3)
             facts["observed_ros_frames"] = images
 
-            for name in ("altitude_control", "px4", "bridge", "gazebo", "agent"):
+            for name in ("altitude_control", "px4", "bridge", "clock_bridge", "gazebo", "agent"):
                 stop(name, signal.SIGTERM if name == "px4" else signal.SIGINT)
 
             if gcs is not None:

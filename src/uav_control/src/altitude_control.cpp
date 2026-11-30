@@ -306,6 +306,15 @@ public:
       return false;
     }
     const int64_t stamp_ns = rclcpp::Time(msg.header.stamp).nanoseconds();
+    // Allow re-synchronizing to a new stamp epoch after a prolonged stream outage
+    // (e.g. arbiter disable/re-enable or clock rewind recovery) while still rejecting
+    // backwards stamps within an active stream.
+    if (have_follow_setpoint_ && rx_time > last_follow_rx_time_ &&
+      std::chrono::duration<double>(rx_time - last_follow_rx_time_).count() >
+      std::max(1.0, 2.0 * follow_timeout_s_))
+    {
+      have_follow_setpoint_ = false;
+    }
     if (have_follow_setpoint_ && stamp_ns < last_follow_stamp_ns_) {
       follow_warn("follow setpoint rejected: stamp went backwards");
       return false;
