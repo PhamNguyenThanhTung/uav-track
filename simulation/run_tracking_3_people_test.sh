@@ -534,6 +534,7 @@ for _ in $(seq 1 35); do
 done
 [[ "${ready}" == true ]] || { echo "Gazebo world clock not found." >&2; exit 4; }
 POSE_TOPIC="/world/${WORLD_NAME}/pose/info"
+[[ "${TRACKING_GZ_GUI:-false}" == true ]] && start gazebo_gui gz sim -g   # opt-in viewer; does not affect the headless server
 if gz topic -l 2>/dev/null | grep -q "^${POSE_TOPIC}$"; then
     start actor_pose_trace gz topic -e -t "${POSE_TOPIC}"
 fi
