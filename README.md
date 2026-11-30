@@ -141,7 +141,7 @@ From repository root:
 ```bash
 ros2 run uav_follow follow_ctl on | off | status
 ```
-Wraps `/motion_arbiter/enable` and `/motion_arbiter/status`; exit code 0 = done, 1 = refused (e.g. geofence centre not set), 2 = arbiter not reachable. It adds no flight logic: the UAV moves only if the arbiter runs with `output_mode:=follow` and `altitude_control` has `enable_follow_input:=true`. RC stick takeover is **not** active in Offboard with PX4 defaults (`COM_RC_OVERRIDE=1`); see `plans/operator-ux-plan.md`.
+Wraps `/motion_arbiter/enable` and `/motion_arbiter/status`; exit code 0 = done, 1 = refused (e.g. geofence centre not set), 2 = arbiter not reachable. It adds no flight logic: the UAV moves only if the arbiter runs with `output_mode:=follow` and `altitude_control` has `enable_follow_input:=true`. RC stick takeover is **not** active in Offboard with PX4 defaults (`COM_RC_OVERRIDE=1`): set it to 2 or 3 on the vehicle. In SITL it took over in 0.06 s with `COM_RC_OVERRIDE=3` (`TRACKING_RC_OVERRIDE_DRILL=true`, evidence in `plans/evidence/rc-override/`; N = 1, MAVLink stick, not a real RC).
 
 ### Platform profiles (sim vs real)
 

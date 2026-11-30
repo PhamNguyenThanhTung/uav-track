@@ -48,6 +48,13 @@ if [[ "${FAULT_INJECT}" != "none" && "${FOLLOW_MODE}" != "on" ]]; then
     echo "TRACKING_FAULT_INJECT=${FAULT_INJECT} requires TRACKING_FOLLOW=on" >&2
     exit 2
 fi
+RC_DRILL="${TRACKING_RC_OVERRIDE_DRILL:-false}"
+if [[ "${RC_DRILL}" == true ]]; then
+    [[ "${FOLLOW_MODE}" == on && "${FAULT_INJECT}" == none ]] \
+        || { echo "TRACKING_RC_OVERRIDE_DRILL=true requires TRACKING_FOLLOW=on and no TRACKING_FAULT_INJECT" >&2; exit 2; }
+elif [[ "${RC_DRILL}" != false ]]; then
+    echo "TRACKING_RC_OVERRIDE_DRILL must be true or false" >&2; exit 2
+fi
 FAULT_MIN_DISPLACEMENT_M="${TRACKING_FAULT_MIN_DISPLACEMENT_M:-2.05}"
 FAULT_MIN_SIM_TIME="${TRACKING_FAULT_MIN_SIM_TIME:-0.0}"
 FAULT_RTL_CLEARANCE_M="${TRACKING_FAULT_RTL_CLEARANCE_M:-3.0}"
@@ -605,6 +612,12 @@ for param_spec in "NAV_DLL_ACT:2" "COM_RCL_EXCEPT:0"; do
     fi
 done
 
+if [[ "${RC_DRILL}" == true ]]; then
+    # Drill only: allow stick override in Offboard (bit 1). Not part of the stock-failsafe default.
+    rc_out="$(cd "${PX4_RUNTIME}" && timeout 4 "${PX4_TOOLS}/px4-param" set COM_RC_OVERRIDE 3 2>&1; timeout 4 "${PX4_TOOLS}/px4-param" show COM_RC_OVERRIDE 2>&1)"
+    printf '\n%s\n' "${rc_out}" >>"${OUT}/px4_failsafe_params.txt"
+    grep -qE 'COM_RC_OVERRIDE.*: 3' <<<"${rc_out}" || { echo "Could not set COM_RC_OVERRIDE=3: ${rc_out}" >&2; exit 10; }
+fi
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/yaw_cmd std_msgs/msg/Float64 '{data: -1.5708}' >"${OUT}/gimbal_yaw.log" 2>&1 || true
 timeout 8 ros2 topic pub --once /custom_x500/gimbal/pitch_cmd std_msgs/msg/Float64 '{data: 0.82}' >"${OUT}/gimbal_pitch.log" 2>&1 || true
 alt_ctrl_args=(--ros-args -p target_altitude_m:=3.0)
@@ -661,6 +674,9 @@ if [[ "${FOLLOW_MODE}" != off ]]; then
     grep -q 'success=True' "${OUT}/arbiter_enable.log" \
         || { echo "motion_arbiter enable failed; see ${OUT}/arbiter_enable.log" >&2; exit 8; }
     echo "motion_arbiter enabled (${arbiter_mode})."
+    if [[ "${RC_DRILL}" == true ]]; then
+        start rc_override_drill bash -c "source /opt/ros/jazzy/setup.bash && source '${ROS2_WS}/install/setup.bash' && source '${PROJECT_DIR}/install/setup.bash' && exec python3 '${PROJECT_DIR}/simulation/rc_override_drill.py' --out '${OUT}/rc_override_drill.json' --delay ${TRACKING_RC_DRILL_DELAY_S:-70}"
+    fi
 fi
 export PYTHONPATH="${PERCEPTION_SOURCE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 OBSERVER="${SOFTWARE_DIR}/venvs/yolo26/bin/python"

@@ -1,0 +1,7 @@
+PX4 log time (s), nav_state: 4=hold 14=offboard 2=posctl 18=land
+9.09 4
+19.66 14
+79.00 2
+81.61 4
+84.14 18
+114.20 2

@@ -1,0 +1,13 @@
+{
+  "delay_s": 40.0,
+  "stick": 800,
+  "result": "PASS",
+  "status_msgs_seen": 77,
+  "pre_mode": "OFFBOARD",
+  "pre_arbiter": "state=FOLLOWING reason=following target_valid=True range_m=6.57 engage=0 rejects=0",
+  "inject_wall_epoch_s": 1796044226.195048,
+  "takeover_latency_s": 0.061,
+  "post_mode": "POSCTL",
+  "mode_after_release": "POSCTL",
+  "post_arbiter": "state=HOLD reason=loss_timeout target_valid=False range_m=nan engage=0 rejects=0"
+}
