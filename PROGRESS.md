@@ -18,7 +18,7 @@ The system operates an end-to-end simulation, flight control, perception, and tr
 
 ### 2026-11-29 → 2026-11-30: B7 Follow Mode (`uav_follow`) — acceptance NOT yet met
 - Implemented `uav_follow` (`MotionArbiter`: DISABLED / WAIT_TARGET / FOLLOWING / HOLD, 4 m standoff, 8 m geofence) and an opt-in follow path in `altitude_control` (`enable_follow_input`). `TRACKING_FOLLOW=off|shadow|on` in `simulation/run_tracking_3_people_test.sh`; fault injection `TRACKING_FAULT_INJECT=F1..F4` (requires `on`). Design and locked gates: `plans/evidence/b7/design.md`; scenario: `plans/evidence/b7/scenario.md`.
-- Latest runs (B7c, SHA `fb54167`, scored with `plans/evidence/b7/score_follow.py`): shadow 3/3 PASS; fault injection F1–F4 4/4 PASS (diagnostic only); follow runs pass M1 and M3–M6 in 3/3 and M2 in 2/3. Run 1 came within 1.33 m of person A (limit 2.0 m) while the UAV was in `HOLD`. P6 therefore **FAILS**; a new B step (B7d) is needed. The latest batch's scores are not yet committed under `plans/evidence/b7/`.
+- Latest runs (B7c, SHA `fb54167`, scored with `plans/evidence/b7/score_follow.py`): shadow 3/3 PASS; fault injection F1–F4 4/4 PASS (diagnostic only); follow runs pass M1 and M3–M6 in 3/3 and M2 in 2/3. Run 1 came within 1.33 m of person A (limit 2.0 m) while the UAV was in `HOLD`. P6 therefore **FAILS**. B7d (retreat in `HOLD`, M3 accept definition) is design-locked in `plans/evidence/b7/design.md` but not yet implemented or run. Scores of the B7c batch are committed under `plans/evidence/b7/`.
 - Known limits: the UAV does not move away from an approaching person while in `HOLD`; `uav_follow` lost the target for 4–6 s at a time during these runs; only a color-distinct target is supported.
 
 ### 2026-11-18 → 2026-11-25: Target Continuity T0–A6
