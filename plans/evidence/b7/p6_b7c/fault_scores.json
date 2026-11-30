@@ -1,0 +1,208 @@
+{
+  "mode": "fault",
+  "truth": "world_snapshots.jsonl (Gazebo ground truth poses for UAV and person_a/b/c)",
+  "per_run": [
+    {
+      "run": "tracking_3_people_20261130T070946Z",
+      "fault": "F1",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9997952341962153,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1366577559629767,
+        "frames_observed": 538,
+        "wrong_actor_events": 0,
+        "imu_gap_count": 0,
+        "imu_window": [
+          32.852000000000004,
+          262.0
+        ],
+        "imu_valid": true,
+        "run_validity": "VALID",
+        "g0_pass": true
+      },
+      "precondition": {
+        "inject_sim_time": 52.996,
+        "state_at_inject": "FOLLOWING",
+        "distance_from_ref_m": 2.0525261159905055,
+        "pass": true
+      },
+      "F1": {
+        "hold_latency_s": 0.30400000000000205,
+        "hold_reason": "loss_timeout",
+        "hold_pass": true,
+        "speed": {
+          "window_s": [
+            54.996,
+            62.996
+          ],
+          "n": 155,
+          "speed_max_mps": 0.029812282001013976,
+          "pass": true
+        },
+        "nav_state": {
+          "n": 415,
+          "all_offboard": true,
+          "saw_rtl": false,
+          "pass": true
+        },
+        "pass": true
+      },
+      "pass": true
+    },
+    {
+      "run": "tracking_3_people_20261130T071438Z",
+      "fault": "F2",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9999485987778536,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.136284675534004,
+        "frames_observed": 6738,
+        "wrong_actor_events": 0,
+        "imu_gap_count": 0,
+        "imu_window": [
+          32.800000000000004,
+          262.0
+        ],
+        "imu_valid": true,
+        "run_validity": "VALID",
+        "g0_pass": true
+      },
+      "precondition": {
+        "inject_sim_time": 53.368,
+        "state_at_inject": "FOLLOWING",
+        "distance_from_ref_m": 2.0591946486374146,
+        "pass": true
+      },
+      "F2": {
+        "applied_xy": {
+          "n": 2087,
+          "after_deadline_n": 2081,
+          "freeze_latency_s": 0.012000000000000455,
+          "pass": true
+        },
+        "nav_state": {
+          "n": 414,
+          "all_offboard": true,
+          "saw_rtl": false,
+          "pass": true
+        },
+        "pass": true
+      },
+      "pass": true
+    },
+    {
+      "run": "tracking_3_people_20261130T071931Z",
+      "fault": "F3",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 0.9999882116945656,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1357100335063448,
+        "frames_observed": 586,
+        "wrong_actor_events": 0,
+        "imu_gap_count": 0,
+        "imu_window": [
+          32.652,
+          262.0
+        ],
+        "imu_valid": true,
+        "run_validity": "VALID",
+        "g0_pass": true
+      },
+      "precondition": {
+        "inject_sim_time": 54.144,
+        "state_at_inject": "FOLLOWING",
+        "distance_from_ref_m": 2.0650396509813658,
+        "pass": true
+      },
+      "F3": {
+        "hold_latency_s": 0.30800000000000693,
+        "hold_reason": "loss_timeout",
+        "hold_pass": true,
+        "speed": {
+          "window_s": [
+            56.144,
+            64.144
+          ],
+          "n": 155,
+          "speed_max_mps": 0.06763403080245017,
+          "pass": true
+        },
+        "nav_state": {
+          "n": 412,
+          "all_offboard": true,
+          "saw_rtl": false,
+          "pass": true
+        },
+        "pass": true
+      },
+      "pass": true
+    },
+    {
+      "run": "tracking_3_people_20261130T072424Z",
+      "fault": "F4",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "failsafe_stock": true,
+        "gpu_metrics_file": true,
+        "rtf_median": 1.0000203658255862,
+        "rtf_source": "world_snapshots.jsonl",
+        "rtf_pass": true,
+        "rtf_mean_approx": 1.1365895935766737,
+        "frames_observed": 5629,
+        "wrong_actor_events": 0,
+        "imu_gap_count": 0,
+        "imu_window": [
+          32.852000000000004,
+          262.0
+        ],
+        "imu_valid": true,
+        "run_validity": "VALID",
+        "g0_pass": true
+      },
+      "precondition": {
+        "inject_sim_time": 55.076,
+        "state_at_inject": "FOLLOWING",
+        "distance_from_ref_m": 2.0594079971999664,
+        "pass": true
+      },
+      "F4": {
+        "rtl_latency_s": 1.0279999999999987,
+        "rtl_pass": true,
+        "disarm_sim_time": 66.916,
+        "nav_before_disarm": 5,
+        "landed_at_disarm": true,
+        "disarm_in_rtl_pass": true,
+        "rtl_samples": 630,
+        "min_rtl_actor_distance_m": 5.33406266867818,
+        "rtl_clearance_pass": true,
+        "pass": true
+      },
+      "pass": true
+    }
+  ],
+  "pass": true
+}
