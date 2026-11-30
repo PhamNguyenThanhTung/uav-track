@@ -32,6 +32,7 @@ LOSS_TIMEOUT_S = 0.3
 S2_LATENCY_S = 0.4
 GEOFENCE_M = 8.0
 MIN_DISTANCE_M = 2.5
+STOP_TIME_S = 262.0
 UAV_ENU_SPAWN_Y = -2.0  # NED N = y_enu - spawn_y
 
 
@@ -66,7 +67,7 @@ def horizontal_error_stats(rows, truth_a, wrong_times=frozenset(),
     and 3-8 m true horizontal UAV-A distance. truth_a(t) -> (N, E); uav_truth(t) is
     read from the row's own uav_x/uav_y only for the range test (logged pose)."""
     errs = []
-    for r in tick_rows(rows):
+    for r in rows:  # est_raw is logged on 'meas' rows
         if r.get("state") != "FOLLOWING" or str(r.get("meas_valid")) not in ("1", "True", "true"):
             continue
         t = _f(r, "sim_time")
@@ -101,10 +102,12 @@ def loss_timeout_checks(rows):
     last_valid = None
     prev_state = None
     latencies, stale_following, hold_ticks = [], 0, 0
-    for r in tick_rows(rows):
+    for r in rows:
         t = _f(r, "sim_time")
         if str(r.get("meas_valid")) in ("1", "True", "true"):
-            last_valid = t
+            last_valid = t  # receipt time of the latest valid measurement ('meas' rows)
+        if r.get("row_kind", "tick") != "tick":
+            continue
         state = r.get("state")
         if state == "FOLLOWING" and last_valid is not None and t - last_valid > S2_LATENCY_S:
             stale_following += 1
@@ -268,24 +271,67 @@ def scripted_truth(name):
     return lambda t: enu_to_ned(*scenario_check.pos(name, t))
 
 
+def g0_checks(run):
+    """Run-validity facts that can be read from the run directory."""
+    status = {}
+    cs = run / "cleanup_status.txt"
+    if cs.exists():
+        status = dict(line.split("=", 1) for line in cs.read_text().splitlines() if "=" in line)
+    summary = json.loads((run / "production_summary.json").read_text())
+    sim_span = float(summary.get("last_observed_sim_time_s", 0.0))
+    wall = float(summary.get("wall_runtime_s", 0.0)) or float("nan")
+    return {"exit_status": status.get("exit_status"), "landed": status.get("landed"),
+            "arming_state": status.get("arming_state"),
+            "failsafe_file": (run / "px4_failsafe_params.txt").exists(),
+            "rtf_mean_approx": sim_span / wall if wall == wall else float("nan"),
+            "frames_observed": summary.get("frames_observed"),
+            "wrong_actor_events": len(summary.get("wrong_actor_target_events", []))}
+
+
+def score_shadow_run(run):
+    # The world loops its actor script after STOP_TIME_S; score only the scenario window.
+    rows = [r for r in read_csv(run / "motion_arbiter.csv") if _f(r, "sim_time") <= STOP_TIME_S]
+    frames = [r for r in read_csv(run / "production_frames.csv") if _f(r, "sim_time_s") <= STOP_TIME_S]
+    truth_a = scripted_truth("person_a")
+    wrong_times = frozenset(round(_f(r, "sim_time_s"), 2) for r in frames
+                            if str(r.get("wrong_actor", "")).lower() in ("1", "true"))
+    errors = []
+    # Collect individual errors for pooling (same filter as horizontal_error_stats).
+    for r in rows:
+        if r.get("state") != "FOLLOWING" or str(r.get("meas_valid")) != "True":
+            continue
+        t = _f(r, "sim_time")
+        if round(t, 2) in wrong_times:
+            continue
+        ax, ay = truth_a(t)
+        d = math.hypot(ax - _f(r, "uav_x"), ay - _f(r, "uav_y"))
+        ex, ey = _f(r, "est_raw_x"), _f(r, "est_raw_y")
+        if 3.0 <= d <= 8.0 and not (math.isnan(ex) or math.isnan(ey)):
+            errors.append(math.hypot(ex - ax, ey - ay))
+    return {"run": run.name, "g0": g0_checks(run), "S1": horizontal_error_stats(rows, truth_a, wrong_times),
+            "errors": errors, "S2": loss_timeout_checks(rows), "S3": setpoint_violations(rows),
+            "S4": wrong_accept_counts(frames),
+            "following_ticks": sum(1 for r in rows if r.get("row_kind") == "tick"
+                                   and r.get("state") == "FOLLOWING")}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("run_dir")
-    ap.add_argument("--mode", choices=("shadow", "follow"), required=True)
+    ap.add_argument("run_dirs", nargs="+")
+    ap.add_argument("--mode", choices=("shadow",), required=True)
+    ap.add_argument("--out")
     args = ap.parse_args(argv)
-    run = Path(args.run_dir)
-    rows = read_csv(run / "motion_arbiter.csv")
-    frames = read_csv(run / "production_frames.csv")
-    truth_a = scripted_truth("person_a")
+    per_run = [score_shadow_run(Path(d)) for d in args.run_dirs]
     report = {
-        "truth": "scripted-truth (actor poses are not published by Gazebo; see docstring)",
-        "S1_errors": horizontal_error_stats(rows, truth_a),
-        "S2": loss_timeout_checks(rows),
-        "S3": setpoint_violations(rows),
-        "S4_M1": wrong_accept_counts(frames),
+        "truth": "scripted-truth for actor A (Gazebo does not publish scripted-actor poses; see docstring)",
+        "S1_pooled": gate_s1(per_run),
+        "per_run": [{k: v for k, v in r.items() if k != "errors"} | {"S1_n": len(r["errors"])}
+                    for r in per_run],
     }
-    json.dump(report, sys.stdout, indent=2, default=str)
-    print()
+    text = json.dumps(report, indent=2, default=str)
+    if args.out:
+        Path(args.out).write_text(text + "\n")
+    print(text)
     return 0
 
 

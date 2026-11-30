@@ -1,0 +1,164 @@
+{
+  "truth": "scripted-truth for actor A (Gazebo does not publish scripted-actor poses; see docstring)",
+  "S1_pooled": {
+    "pass": true,
+    "n": 4982,
+    "median_m": 0.49347212158044707,
+    "p95_m": 0.9176199155451688
+  },
+  "per_run": [
+    {
+      "run": "tracking_3_people_20261130T001338Z",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "rtf_mean_approx": 1.1572425864541793,
+        "frames_observed": 6497,
+        "wrong_actor_events": 0
+      },
+      "S1": {
+        "n": 1744,
+        "median_m": 0.47942460073324267,
+        "p95_m": 0.9124869502263038
+      },
+      "S2": {
+        "latencies_s": [
+          0.32800000000000296,
+          0.32399999999999807,
+          0.3360000000000056,
+          0.3400000000000034,
+          0.3240000000000123,
+          0.35199999999997544,
+          0.3240000000000123,
+          0.3359999999999843,
+          0.3199999999999932,
+          0.35199999999997544,
+          0.32800000000000296,
+          0.3400000000000034,
+          0.32800000000000296,
+          0.3079999999999927,
+          0.3079999999999927
+        ],
+        "a_pass": true,
+        "b_stale_following_ticks": 0,
+        "b_pass": true,
+        "c_hold_ticks": 3052,
+        "c_pass": true
+      },
+      "S3": {
+        "geofence_violations": 0,
+        "min_distance_violations": 14,
+        "pass": false
+      },
+      "S4": {
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "following_ticks": 1374,
+      "S1_n": 1744
+    },
+    {
+      "run": "tracking_3_people_20261130T001851Z",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "rtf_mean_approx": 1.1505804970393332,
+        "frames_observed": 6047,
+        "wrong_actor_events": 0
+      },
+      "S1": {
+        "n": 1779,
+        "median_m": 0.47330446940752674,
+        "p95_m": 0.9224579725204471
+      },
+      "S2": {
+        "latencies_s": [
+          0.30400000000000205,
+          0.3160000000000025,
+          0.30799999999999983,
+          0.30000000000000426,
+          0.3160000000000025,
+          0.3240000000000052,
+          0.3120000000000047,
+          0.30000000000001137,
+          0.32800000000000296,
+          0.3480000000000132,
+          0.34799999999998477
+        ],
+        "a_pass": true,
+        "b_stale_following_ticks": 0,
+        "b_pass": true,
+        "c_hold_ticks": 3048,
+        "c_pass": true
+      },
+      "S3": {
+        "geofence_violations": 0,
+        "min_distance_violations": 19,
+        "pass": false
+      },
+      "S4": {
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "following_ticks": 1385,
+      "S1_n": 1779
+    },
+    {
+      "run": "tracking_3_people_20261130T002359Z",
+      "g0": {
+        "exit_status": "0",
+        "landed": "true",
+        "arming_state": "1",
+        "failsafe_file": true,
+        "rtf_mean_approx": 1.1331606056544872,
+        "frames_observed": 6608,
+        "wrong_actor_events": 0
+      },
+      "S1": {
+        "n": 1459,
+        "median_m": 0.5308128299254454,
+        "p95_m": 0.9054367846081083
+      },
+      "S2": {
+        "latencies_s": [
+          0.3200000000000003,
+          0.33200000000000074,
+          0.33200000000000074,
+          0.3360000000000056,
+          0.35199999999999676,
+          0.30400000000000205,
+          0.30399999999999494,
+          0.30000000000001137,
+          0.3160000000000025,
+          0.32800000000000296
+        ],
+        "a_pass": true,
+        "b_stale_following_ticks": 0,
+        "b_pass": true,
+        "c_hold_ticks": 3358,
+        "c_pass": true
+      },
+      "S3": {
+        "geofence_violations": 0,
+        "min_distance_violations": 25,
+        "pass": false
+      },
+      "S4": {
+        "wrong": 0,
+        "unknown": 0,
+        "accept_when_absent": 0,
+        "pass": true
+      },
+      "following_ticks": 1160,
+      "S1_n": 1459
+    }
+  ]
+}
