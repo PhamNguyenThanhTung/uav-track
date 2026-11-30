@@ -686,3 +686,36 @@ def test_b7c_defaults():
     assert (cfg.yaw_control_min_rad, cfg.yaw_control_max_rad) == (-1.84, -1.28)
     assert (cfg.engage_frames, cfg.reengage_frames) == (10, 20)
     assert cfg.loss_timeout_s == 0.3
+
+
+# ---------------- Offboard gating (operator takeover) ----------------
+def test_enable_refused_without_vehicle_status_when_offboard_required():
+    rig = Rig(require_offboard=True)
+    ok, why = rig.core.enable(True, rig.t)
+    assert not ok and 'Offboard' in why and rig.core.state == DISABLED
+
+
+def test_enable_refused_when_not_offboard_then_allowed_when_offboard():
+    rig = Rig(require_offboard=True)
+    rig.core.on_vehicle_mode(False)
+    assert not rig.enable()[0]
+    rig.core.on_vehicle_mode(True)
+    assert rig.enable()[0]
+
+
+def test_leaving_offboard_disables_following():
+    rig = Rig(require_offboard=True)
+    rig.core.on_vehicle_mode(True)
+    rig.follow()
+    assert rig.core.on_vehicle_mode(False) is True
+    assert rig.core.state == DISABLED and rig.core.reason == 'left_offboard'
+    # Returning to Offboard must not re-enable by itself.
+    assert rig.core.on_vehicle_mode(True) is False
+    rig.run(2)
+    assert rig.core.state == DISABLED
+
+
+def test_offboard_gating_is_off_by_default_in_core():
+    rig = Rig()
+    assert rig.enable()[0]
+    assert rig.core.on_vehicle_mode(False) is False and rig.core.state != DISABLED

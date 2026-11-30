@@ -54,6 +54,9 @@ class ArbiterConfig:
     pose_interp_max_gap_s: float = 0.1
     target_altitude_m: float = 3.0
     enable_altitude_tol_m: float = 0.3
+    # When true (the node default), following is only enabled while PX4 reports Offboard, and is
+    # disabled when it stops reporting Offboard (pilot takeover, failsafe, mode change).
+    require_offboard: bool = False
     history_s: float = 2.0
 
 
@@ -128,6 +131,7 @@ class MotionArbiter:
         self.setpoint: Tuple[float, float] = (config.geofence_center_x_m,
                                               config.geofence_center_y_m)
         self._has_enabled = False
+        self.offboard: Optional[bool] = None  # None until a vehicle status arrives
         self._last_clock_sim: Optional[float] = None
         self._last_clock_steady: Optional[float] = None
         self._engage: List[Tuple[float, Tuple[float, float], float]] = []
@@ -182,6 +186,15 @@ class MotionArbiter:
         return (x, y), False
 
     # ---------------- enable ----------------
+    def on_vehicle_mode(self, offboard: bool) -> bool:
+        """Record whether PX4 is in Offboard. Returns True if this call disabled following."""
+        self.offboard = bool(offboard)
+        if self.cfg.require_offboard and not offboard and self.state != DISABLED:
+            self.enable(False, 0.0)
+            self.reason = 'left_offboard'
+            return True
+        return False
+
     def enable(self, flag: bool, now: float) -> Tuple[bool, str]:
         if not flag:
             self._set(DISABLED, 'disabled')
@@ -193,6 +206,9 @@ class MotionArbiter:
             return False, 'latched: disable first'
         if self.state != DISABLED:
             return True, 'already enabled'
+        if self.cfg.require_offboard and self.offboard is not True:
+            return False, 'vehicle not in Offboard (status %s)' % (
+                'missing' if self.offboard is None else 'not offboard')
         cfg = self.cfg
         if not (math.isfinite(cfg.geofence_center_x_m) and math.isfinite(cfg.geofence_center_y_m)):
             return False, 'geofence center not finite'

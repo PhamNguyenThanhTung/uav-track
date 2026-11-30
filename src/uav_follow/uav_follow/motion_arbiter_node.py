@@ -7,7 +7,7 @@ import math
 
 import rclpy
 from geometry_msgs.msg import PointStamped
-from px4_msgs.msg import VehicleAttitude, VehicleLocalPosition
+from px4_msgs.msg import VehicleAttitude, VehicleLocalPosition, VehicleStatus
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
@@ -50,6 +50,8 @@ class MotionArbiterNode(Node):
         self.declare_parameter('output_mode', '')
         self.declare_parameter('tick_hz', 20.0)
         self.declare_parameter('log_csv_path', '')
+        self.declare_parameter('require_offboard', True)
+        self.declare_parameter('vehicle_status_topic', '/fmu/out/vehicle_status_v1')
         # Platform topics; defaults are the Gazebo (sim) names, override for real hardware.
         self.declare_parameter('gimbal_yaw_cmd_topic', '/custom_x500/gimbal/yaw_cmd')
         self.declare_parameter('gimbal_pitch_cmd_topic', '/custom_x500/gimbal/pitch_cmd')
@@ -68,6 +70,7 @@ class MotionArbiterNode(Node):
             fy=values['fy'], cx=values['cx'], cy=values['cy'])
         fields = set(ArbiterConfig.__dataclass_fields__)
         kwargs = {k: v for k, v in values.items() if k in fields}
+        kwargs['require_offboard'] = bool(self.get_parameter('require_offboard').value)
         self.cfg = ArbiterConfig(intrinsics=intr, **kwargs)
         self.core = MotionArbiter(self.cfg)
         self.add_on_set_parameters_callback(self._reject_runtime_params)
@@ -95,6 +98,8 @@ class MotionArbiterNode(Node):
                                  self._on_pitch, gimbal_qos)
         for topic in ('/fmu/out/vehicle_local_position_v1', '/fmu/out/vehicle_local_position'):
             self.create_subscription(VehicleLocalPosition, topic, self._on_pose, px4_qos)
+        self.create_subscription(VehicleStatus, self.get_parameter('vehicle_status_topic').value,
+                                 self._on_vehicle_status, px4_qos)
         self.create_subscription(VehicleAttitude, '/fmu/out/vehicle_attitude', self._on_att,
                                  px4_qos)
         self.create_subscription(CameraInfo, self.get_parameter('camera_info_topic').value,
@@ -141,6 +146,11 @@ class MotionArbiterNode(Node):
 
     def _on_pitch(self, msg):
         self.core.on_gimbal_pitch(self._now(), float(msg.data))
+
+    def _on_vehicle_status(self, msg):
+        if self.core.on_vehicle_mode(int(msg.nav_state) == VehicleStatus.NAVIGATION_STATE_OFFBOARD):
+            self.get_logger().warn('PX4 left Offboard (nav_state=%d): follow disabled'
+                                   % int(msg.nav_state))
 
     def _on_pose(self, msg):
         valid = bool(msg.xy_valid and msg.z_valid and msg.heading_good_for_control)
