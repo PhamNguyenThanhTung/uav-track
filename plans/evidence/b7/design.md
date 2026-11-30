@@ -517,3 +517,54 @@ Không dùng lại run nào của B7b hay run chẩn đoán.
 - **L4, baseline M4b dễ đạt:** baseline tắt gimbal tracking nên có `0 %` accept ở `75–135 s`. M4b chứng minh follow tốt hơn hover cố định, chứ không chứng minh follow tốt hơn gimbal tracking từ home.
 - **Rủi ro M3:** C4 bỏ được kiểu dao động FOLLOWING ↔ HOLD. Nhưng sau khi vào `HOLD`, UAV vẫn trôi theo setpoint mà nó đang bám trễ (khoảng `0,2–0,27 m` ở B7b run 2), và D5 giữ nguyên setpoint đó. Nếu M3 vẫn fail với `v_max = 0,45`, phải mở bước mới để xem lại D5. Không được nới ngưỡng 0,1 m/s.
 - **O1, `ground_z_ned_m = +0,24`:** dựa trên cùng tiền đề sai như lỗi scorer ở C6 (lúc đứng đất, gốc EKF gần như trùng mặt đất). Trên run chẩn đoán, sai số range có dấu có median `+0,13 m` (ở 4 m là `+0,10 m`, n = 1227). Cùng chiều nhưng nhỏ hơn mức lệch 0,24 m dự đoán (khoảng `+0,3 m` ở 4 m), nên chưa kết luận được. M6 vẫn đạt. Không sửa trong B7c, sẽ kiểm ở bước sau.
+
+## 14. Bản sửa đổi B7d (2026-11-30, sau P6 B7c fail M2)
+
+Trạng thái: **KHOÁ** (đã review). Chưa sửa code. Mục này là lock cho các lượt chạy lại P5 và P6 của B7d.
+
+### 14.1 Bối cảnh và bằng chứng
+
+- P6 B7c (SHA `fb54167`) FAIL ở M2 run 1: khoảng cách ngang UAV–A nhỏ nhất `1,33 m` lúc `147,8 s` (ngưỡng `≥ 2,0 m`). Run 2 và 3 đạt nhưng sát: `2,39 m` và `2,59 m`. Mọi gate khác đạt 3/3, F1–F4 đạt 4/4, P5 đạt 3/3. Xem `p6_b7c/results.md` (commit `a684590`).
+- **Nguyên nhân:** L2 (§13.6) xảy ra với chính A, không phải với người phân tâm.
+  1. Perception accept A ở `59–89 %` số frame khi A trong khung hình. Run 3 có 49 lần mất `0,3–1 s`, mỗi lần đều vượt `loss_timeout_s = 0,3`.
+  2. Re-engage cần 20 frame hợp lệ liên tiếp (khoảng cách ≤ `0,15 s`). Vì vậy `HOLD` kéo dài tới `5,4 s`, dù khoảng một nửa số measurement trong lúc đó vẫn hợp lệ. Run 3 có 31 lần `HOLD`, tổng `50,9 s` trên `152 s`.
+  3. Trong `HOLD` setpoint đứng yên. Ở đoạn A đi về (`132–166 s`, khoảng `0,25 m/s`, đi về phía UAV), mỗi lần `HOLD` làm khoảng cách giảm. Sau khi engage lại, UAV chỉ lấy lại được `0,45 − 0,25 = 0,2 m/s`.
+- **Kiểm chứng offline:** dùng mô hình động học (luật D4, máy trạng thái loss/re-engage của B7c, UAV bám setpoint ≤ `0,5 m/s`) với chuỗi accept thật của run 3 (`p6_b7c/accept_mask_070447Z.csv`), dịch thời gian `−5…+5 s`. Mô hình cho `HOLD` trung bình `51 s`, khớp run 3 (`50,9 s`). Khoảng cách nhỏ nhất tới A là `2,32 m` lúc `147,2 s` trong `HOLD`, cùng thời điểm với lỗi run 1. Mô hình lạc quan hơn thực tế: nó dự đoán `2,32 m`, run 1 đo được `1,33 m`, vì mô hình bỏ qua độ trễ estimate và độ vọt của UAV.
+
+### 14.2 Gate
+
+Mọi ngưỡng ở §9 và §13.2 giữ nguyên. M3 được làm rõ định nghĩa ở D2.
+
+### 14.3 Thay đổi
+
+| # | Chỗ sửa | Nội dung |
+|---|---|---|
+| D1 | `arbiter_core.py` | **Lùi khi HOLD (chỉ lùi xa A).** Áp dụng khi state `HOLD` có reason `loss_timeout`, pose còn mới, và có ít nhất 3 measurement hợp lệ trong buffer engage, measurement mới nhất không cũ quá `loss_timeout_s`. Estimate là median của tối đa `filter_window` measurement cuối trong buffer (cùng luật jump-reject của buffer engage). Nếu `‖setpoint − estimate‖ < standoff − deadband` (`3,5 m`), tính `desired` bằng luật D4 (clamp yaw C3, geofence, slew `v_max`). Chỉ nhận setpoint mới khi nó **tăng** khoảng cách tới estimate và nằm trong geofence; không bao giờ tiến lại gần. State vẫn là `HOLD`, máy trạng thái và re-engage không đổi. Không áp dụng cho `HOLD` do `pose_stale`, `clock_stale`, `jump_reject_persist`, và không áp dụng cho `HOLD_LATCHED` hay `WAIT_TARGET`. CSV thêm cột `hold_retreat` (0/1) |
+| D2 | `score_follow.py` (M3) | "Accept" trong M3 là measurement hợp lệ ở `FOLLOWING` **hoặc** `HOLD`. Trước đây chỉ tính ở `FOLLOWING`. Lý do: D1 chỉ di chuyển khi có measurement hợp lệ, tức là lúc chưa mất target. M3 vẫn đòi UAV dừng (≤ `0,1 m/s`) khi thật sự không còn measurement hợp lệ nào trong ≥ `2 s`. F1 và F3 (mất toàn bộ measurement) vẫn kiểm việc dừng như cũ |
+| D3 | `scenario_check.py` | **R4, kiểm trước khi chạy:** chạy lại mô hình ở 14.1 với D1 trên `accept_mask_070447Z.csv`, dịch `−5, −3, −2, −1, 0, +1, +2, +3, +5 s`. Yêu cầu: khoảng cách nhỏ nhất tới A ≥ `3,0 m`, và tới B, C ≥ `3,0 m` (R3). R4 là điều kiện của `clearance_ok` |
+
+Dự báo của mô hình nháp (lùi theo từng frame hợp lệ, chưa có điều kiện ≥ 3 measurement; R4 phải cài đúng luật D1): khoảng cách nhỏ nhất tới A là `3,33 m` với D1, so với `2,32 m` ở B7c. Tới B và C là `3,40 m` (B lúc `84,3 s`), không đổi. Thời gian `HOLD` không đổi (`51 s`). Đã thử cho re-engage chịu được khoảng cách `0,3 s`: `HOLD` chỉ giảm còn `48 s`, khoảng cách nhỏ nhất `2,63 m`. Phương án này không được chọn.
+
+### 14.4 Test bắt buộc
+
+- `arbiter_core`:
+  - Trong `HOLD(loss_timeout)`, khi A tiến lại gần với measurement hợp lệ, setpoint lùi xa và khoảng cách tăng.
+  - Measurement đặt A xa hơn `3,5 m` thì setpoint không đổi.
+  - Không bao giờ có bước nào làm giảm khoảng cách tới estimate.
+  - Không lùi khi có ít hơn 3 measurement, khi measurement cũ, khi pose cũ, khi reason khác `loss_timeout`, và khi ở `HOLD_LATCHED`.
+  - Geofence và slew `v_max` vẫn được áp dụng.
+  - Re-engage sau 20 frame không đổi.
+- `score_follow`: M3 coi measurement hợp lệ ở `HOLD` là accept; một khoảng mất hẳn ≥ `2 s` mà UAV còn trôi thì vẫn fail.
+- `scenario_check`: R4 fail với mô hình B7c (không D1) và đạt với D1.
+
+### 14.5 Chạy lại
+
+Toàn bộ P5 (3 shadow) và P6 (1 baseline, 3 follow, F1–F4) ở một SHA sau commit cài đặt B7d. Runner kiểm `install/uav_follow` khớp `src`. Không dùng lại run B7c. Giữ thư mục run cho tới khi kết quả được commit.
+
+### 14.6 Giới hạn và rủi ro
+
+- **Mô hình lạc quan:** ở B7c mô hình dự đoán `2,32 m`, thực tế đo được `1,33 m`. Biên `3,33 m` dự đoán cho D1 có thể còn khoảng `2,3 m` ngoài thực tế, vẫn trên `2,0 m` nhưng không dư nhiều. Nếu M2 vẫn fail, không nới ngưỡng, mà mở bước mới.
+- **Mất dấu ngắn vẫn còn:** perception mất `0,3–1 s` rất thường. B7d không giảm thời gian `HOLD`, chỉ làm `HOLD` an toàn hơn với A. Giảm số lần mất dấu là việc của perception (L1), làm ở bước riêng.
+- **L2 với B và C vẫn còn:** D1 chỉ lùi xa A, vì đó là target đã xác minh. UAV không phản ứng với B hay C. R3 và R4 bảo đảm điều này bằng kịch bản.
+- **Lùi dựa trên estimate trong `HOLD`:** estimate chỉ là median của buffer engage, không qua bộ lọc FOLLOWING. Measurement sai danh tính sẽ làm UAV lùi nhầm hướng, nhưng không làm UAV tiến lại gần ai. M1 đã cho `0` accept sai qua 6 run follow của B7b và B7c.
+- **D2 thu hẹp M3, cần ghi rõ:** D2 làm M3 chỉ đo sau khi hết measurement hợp lệ, thay vì sau accept cuối ở `FOLLOWING`. Đây là thay đổi cách đo đi kèm thay đổi hành vi (D1), không phải nới ngưỡng `0,1 m/s` hay `1,0 m`. Giới hạn: UAV vẫn có thể lùi tối đa `v_max` trong lúc `HOLD` có measurement hợp lệ, và M3 không đo đoạn đó. M2 (khoảng cách tới mọi actor) và R4 là kiểm soát đoạn này.
